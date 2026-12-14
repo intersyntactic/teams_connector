@@ -6,6 +6,30 @@ each is also published on pub.dev, where services depend on it; earlier
 versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 `vX.Y.Z` tag.
 
+## 0.3.3
+
+- The relay makes no outbound request. Microsoft's keys come from a file
+  that `fetch_teams_keys` (new, `bin/fetch_teams_keys.dart`) writes: one
+  run per machine on a timer, read by every Teams relay on the machine.
+  The fetcher keeps only the RSA keys endorsed for `msteams` (about 48 KB
+  of Microsoft's 780 KB), parses only those, refuses redirects, writes the
+  file owner-writable and group-readable (0640) whatever the umask, and
+  replaces it whole. Reading Microsoft's document
+  inside the relay grew its memory for good: 43 MB resident against 19 MB
+  now, measured on macOS builds.
+- The relay needs `TEAMS_KEYS_FILE` (absolute; aborts otherwise). It
+  re-reads the file when it changes, retries a refused read at the next
+  delivery, and answers 503 while the file is missing, unreadable (a
+  directory it can't enter included), holds no key endorsed for
+  `msteams`, is more than 24 hours old or was fetched ahead of its clock.
+  Each reason starts `keys unusable: `.
+- `BotFrameworkKeySource` is gone. In its place: `BotFrameworkKeysFromFile`
+  (taking a `BotFrameworkKeysFilePath`), `fetchBotFrameworkKeySet`,
+  `botFrameworkKeysFileContents`, `readBotFrameworkKeysFile` and
+  `keysUnusablePrefix`. `TeamsDeliveryCheck.keys` is a
+  `BotFrameworkKeysFromFile`. `BotFrameworkKeys.parse` refuses two RSA
+  keys with one `kid`.
+
 ## 0.3.2
 
 - `is_airlock_api` ^0.39.0 (was ^0.38.0), for the checked_json 0.6
