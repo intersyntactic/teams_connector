@@ -46,9 +46,9 @@ final class BotFrameworkKeys {
   /// id: a key rotated out, or a token from somewhere else.
   BotFrameworkKey? byId(String kid) => _byId[kid];
 
-  /// Whether any key in the set may sign for [channelId].
-  bool hasKeyEndorsedFor(String channelId) =>
-      _byId.values.any((k) => k.endorsements.contains(channelId));
+  /// Whether any key in the set may sign for Teams ([teamsChannelId]).
+  bool get hasKeyEndorsedForTeams =>
+      _byId.values.any((k) => k.endorsements.contains(teamsChannelId));
 
   /// The RSA signing keys in [jwks], a decoded `{"keys": [...]}` document.
   ///

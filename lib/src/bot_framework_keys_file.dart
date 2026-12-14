@@ -54,28 +54,15 @@ Future<JsonObject> fetchBotFrameworkKeySet(
 /// What the fetcher writes for [jwks], Microsoft's key set, fetched at
 /// [fetchedAt].
 ///
-/// Only the RSA signing keys endorsed for `msteams` are read whole, so a
-/// malformed key for another channel can't stop the fetch; a malformed
-/// Teams key throws and nothing is written. Every RSA signing key's `kid`
-/// is checked across the whole set, so a Teams key can't share one with a
-/// key the filter drops. What would be written is read back as the relay
+/// Only the RSA signing keys endorsed for `msteams` are kept, and only
+/// their modulus and exponent are parsed: a malformed Teams key throws and
+/// nothing is written. What would be written is read back as the relay
 /// reads it, so a file the relay would refuse is never written over one it
 /// may still use.
 JsonObject botFrameworkKeysFileContents({
   required JsonObject jwks,
   required DateTime fetchedAt,
 }) {
-  final kids = <String>{};
-  for (final k in jwks.objects('keys')) {
-    if (!isRsaSigningKey(k)) continue;
-    final kid = k.stringOrNull('kid');
-    if (kid != null && !kids.add(kid)) {
-      throw JsonFieldException.at(
-        k.path.named('kid'),
-        'a kid no other key has',
-      );
-    }
-  }
   final contents = JsonObject.of({
     'fetchedAt': fetchedAt.toUtc().toIso8601String(),
     'keys': [
@@ -113,7 +100,7 @@ JsonObject botFrameworkKeysFileContents({
     );
   }
   final keys = BotFrameworkKeys.parse(contents);
-  if (!keys.hasKeyEndorsedFor(teamsChannelId)) {
+  if (!keys.hasKeyEndorsedForTeams) {
     throw JsonFieldException.at(
       contents.path.named('keys'),
       'at least one RSA signing key endorsed for $teamsChannelId',

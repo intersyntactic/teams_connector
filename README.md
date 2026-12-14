@@ -251,10 +251,8 @@ Each run fetches the OpenID document and the key set it names (about
 780 KB, nearly all of it certificate chains), refusing any redirect. It
 keeps only the RSA signing keys endorsed for `msteams`: their `kid`, `n`,
 `e` and endorsements, about 48 KB. Those are read with the gate's own
-parser, so a malformed Teams key fails the run; a malformed key for another
-channel is passed over, since no Teams token is checked against it. A `kid`
-used twice anywhere in the set fails the run, since the trimmed file would
-otherwise pick between them. The result is read back the way the relay
+parser, so a malformed Teams key, or two Teams keys with one `kid`, fails
+the run. The result is read back the way the relay
 reads it before it is written. The file is written beside its final name
 (clearing any half-written file a killed run left there), flushed, then
 renamed over it, so a relay reads the old file or the new one, never part

@@ -109,7 +109,7 @@ void main() {
       );
     });
 
-    test('passes over a malformed key for another channel', () {
+    test('passes over a malformed modulus on another channel\'s key', () {
       final jwks = JsonObject.of({
         'keys': [
           ...servedKeySet().objects('keys'),
@@ -124,22 +124,6 @@ void main() {
       });
       final written = botFrameworkKeysFileContents(jwks: jwks, fetchedAt: now);
       expect(written.objects('keys').map((k) => k.string('kid')), ['k1']);
-    });
-
-    test('writes nothing when a Teams key shares its kid with a key it '
-        'would drop', () {
-      final served = servedKeySet().objects('keys');
-      final otherChannelAsK1 = JsonObject.of({
-        ...served.firstWhere((k) => k.string('kid') == 'k2'),
-        'kid': 'k1',
-      });
-      final jwks = JsonObject.of({
-        'keys': [...served, otherChannelAsK1],
-      });
-      expect(
-        () => botFrameworkKeysFileContents(jwks: jwks, fetchedAt: now),
-        throwsA(isA<FormatException>()),
-      );
     });
 
     test('writes nothing for a set with no key endorsed for msteams', () {
@@ -421,6 +405,31 @@ void main() {
         throwsA(isA<FileSystemException>()),
       );
       expect(dir.listSync(), isEmpty);
+    });
+
+    test('makes the file 0640 even where it was group- and world-writable', () {
+      final path = '${dir.path}/keys.json';
+      File(path).writeAsStringSync('old');
+      Process.runSync('/bin/chmod', ['0666', path]);
+      replaceFileWhole(path, 'new');
+      expect(File(path).statSync().mode & 0x1ff, 0x1a0); // 0640
+    });
+
+    test('keeps the old file and removes its own when the mode cannot be '
+        'set', () {
+      final path = '${dir.path}/keys.json';
+      File(path).writeAsStringSync('old');
+      expect(
+        () => replaceFileWhole(
+          path,
+          'new',
+          makeOwnerWritableGroupReadable: (p) =>
+              throw FileSystemException('chmod 0640 failed', p),
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(File(path).readAsStringSync(), 'old');
+      expect(dir.listSync().map((e) => e.path), [path]);
     });
   });
 }

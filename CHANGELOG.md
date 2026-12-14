@@ -12,8 +12,9 @@ versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
   that `fetch_teams_keys` (new, `bin/fetch_teams_keys.dart`) writes: one
   run per machine on a timer, read by every Teams relay on the machine.
   The fetcher keeps only the RSA keys endorsed for `msteams` (about 48 KB
-  of Microsoft's 780 KB), parses only those, refuses redirects and a `kid`
-  used twice, and replaces the file whole. Reading Microsoft's document
+  of Microsoft's 780 KB), parses only those, refuses redirects, writes the
+  file owner-writable and group-readable (0640) whatever the umask, and
+  replaces it whole. Reading Microsoft's document
   inside the relay grew its memory for good: 43 MB resident against 19 MB
   now, measured on macOS builds.
 - The relay needs `TEAMS_KEYS_FILE` (absolute; aborts otherwise). It
