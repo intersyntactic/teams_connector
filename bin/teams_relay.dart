@@ -18,12 +18,21 @@
 ///                                    `teams-event` entry before Teams gets
 ///                                    a response. Required, and an absolute
 ///                                    path.
+///   TEAMS_KEYS_FILE=/var/lib/...json the keys Microsoft signs with, as
+///                                    fetch_teams_keys writes them. Read,
+///                                    never written: re-read whenever it
+///                                    changes, and while it is missing,
+///                                    unreadable or more than 24 hours old
+///                                    every delivery gets a 503. Required,
+///                                    and an absolute path.
 ///   TEAMS_SETTINGS_DIALOG=card.json  optional; an Adaptive Card the call
 ///                                    settings message action opens, read
 ///                                    once at boot, so Teams' wait for it
 ///                                    asks no agent. Unreadable aborts
 ///
-/// The relay keeps nothing of its own: the logbook has one writer, which
+/// The relay makes no outbound request: the machine's key fetcher, a
+/// program of its own on a timer, is the only thing that talks to
+/// Microsoft. The relay keeps nothing of its own: the logbook has one writer, which
 /// knows the relay by its user, and the relay sends it the projection of
 /// what arrives. The serving, the 12-second budget, the body read and the
 /// write are is_relay's projecting `RelayServer`; the Teams check, and the
@@ -33,7 +42,6 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:checked_json/checked_json.dart';
@@ -113,15 +121,26 @@ Future<void> main() async {
   // Not checked for at boot: the writer may start after the relay, and
   // until it answers, every delivery gets a 503 and Teams sends it again.
 
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-  final keys = BotFrameworkKeySource(
-    get: (url) => _get(client, url),
-    log: stderr.writeln,
-  );
-  // Fetched once at boot and refreshed behind requests after, never for
-  // one; a broken route to Microsoft shows up in the log straight away.
-  if (await keys.refresh() == null) {
-    stderr.writeln('warning: no keys yet; requests get 503 until they arrive');
+  final rawKeysFile = env['TEAMS_KEYS_FILE'] ?? '';
+  final keysFile = BotFrameworkKeysFilePath.parse(rawKeysFile);
+  if (keysFile == null) {
+    stderr.writeln(
+      rawKeysFile.isEmpty
+          ? 'abort: TEAMS_KEYS_FILE not set'
+          : 'abort: TEAMS_KEYS_FILE "$rawKeysFile" is not an absolute path',
+    );
+    exit(78);
+  }
+  final keys = BotFrameworkKeysFromFile(keysFile, log: stderr.writeln);
+  // Read at boot only to say so: the fetcher may run after the relay
+  // starts, and until it does every delivery gets a 503.
+  if (keys.current(DateTime.now()) case NoUsableBotFrameworkKeys(
+    :final problem,
+  )) {
+    stderr.writeln(
+      'warning: ${problem.reason}; requests get 503 until fetch_teams_keys '
+      'writes $keysFile',
+    );
   }
 
   final relay = RelayServer.projecting(
@@ -151,17 +170,4 @@ Future<void> main() async {
     );
   }
   await relay.serve(server);
-}
-
-Future<String> _get(HttpClient client, Uri url) async {
-  final req = await client.getUrl(url);
-  final res = await req.close().timeout(const Duration(seconds: 10));
-  final body = await res
-      .transform(utf8.decoder)
-      .join()
-      .timeout(const Duration(seconds: 10));
-  if (res.statusCode != HttpStatus.ok) {
-    throw HttpException('GET $url: ${res.statusCode}', uri: url);
-  }
-  return body;
 }

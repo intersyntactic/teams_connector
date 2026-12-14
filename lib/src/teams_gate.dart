@@ -355,7 +355,7 @@ TeamsGateDecision _decide(
   final TeamsToken(_claims: claims, _key: key) = token;
   final channel = a.string('channelId');
   // wire-ok: Bot Framework's channelId; this is the one check made of it.
-  if (channel != 'msteams') {
+  if (channel != teamsChannelId) {
     return const TeamsActivityRefused(TeamsRefusal.notTeams);
   }
   if (!key.endorsements.contains(channel)) {
