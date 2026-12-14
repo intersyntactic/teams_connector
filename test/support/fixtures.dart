@@ -62,7 +62,7 @@ BotFrameworkKeysFromFile keysFromFile({DateTime? fetchedAt}) {
     ),
   );
   return BotFrameworkKeysFromFile(
-    '/keys.json',
+    BotFrameworkKeysFilePath.parse('/keys.json')!,
     versionOfFile: () => (modified: now, size: contents.length),
     readFile: () => contents,
   );

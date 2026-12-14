@@ -359,7 +359,7 @@ void main() {
     (
       'there is no keys file',
       () => BotFrameworkKeysFromFile(
-        '/keys.json',
+        BotFrameworkKeysFilePath.parse('/keys.json')!,
         versionOfFile: () => null,
         readFile: () => throw const FileSystemException('no file'),
       ),

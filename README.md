@@ -248,25 +248,33 @@ same for every bot and tenant. Which bot a delivery is for is the token's
 audience, which each relay checks against its own `TEAMS_APP_IDS`.
 
 Each run fetches the OpenID document and the key set it names (about
-780 KB, nearly all of it certificate chains), reads the whole set with the
-gate's own parser, and keeps only the RSA signing keys endorsed for
-`msteams`: their `kid`, `n`, `e` and endorsements, about 48 KB. The file is
-written beside its final name, flushed, then renamed over it, so a relay
-reads the old file or the new one, never part of either. The run then exits,
-so the memory reading Microsoft's document took goes back to the system.
-Kept inside a long-lived relay, that one burst grew the Dart runtime's
-young-object space for good: 43 MB resident against 19 MB reading the file.
-A run that fails (a fetch, a malformed key, a set with no key for Teams, the
-write) exits 1 and leaves the old file as it was.
+780 KB, nearly all of it certificate chains), refusing any redirect. It
+keeps only the RSA signing keys endorsed for `msteams`: their `kid`, `n`,
+`e` and endorsements, about 48 KB. Those are read with the gate's own
+parser, so a malformed Teams key fails the run; a malformed key for another
+channel is passed over, since no Teams token is checked against it. A `kid`
+used twice anywhere in the set fails the run, since the trimmed file would
+otherwise pick between them. The result is read back the way the relay
+reads it before it is written. The file is written beside its final name
+(clearing any half-written file a killed run left there), flushed, then
+renamed over it, so a relay reads the old file or the new one, never part
+of either. The run then exits, so the memory reading Microsoft's document
+took goes back to the system: kept inside a long-lived relay, that one
+burst grew the Dart runtime's young-object space for good. A run exits 0
+once the file is replaced, 64 for a missing or relative path, and
+non-zero otherwise, leaving the old file as it was.
 
 The relay checks the file's modified time and size on every delivery and
 reads it again when either changes, so new keys are in use from the next
-delivery with no restart. It answers 503, never trusting older keys, when
-the file is:
+delivery with no restart. A read the system refused, such as for a
+permission, is tried again at the next delivery, so fixing the permission
+needs no new file. It answers 503, never trusting older keys, when the file
+is:
 
 - missing (`no keys file`);
-- unreadable or malformed (`keys file unreadable`), even if the file before
-  it was good;
+- unreadable, in a directory the relay can't enter, malformed, or holding
+  no key endorsed for `msteams` (`keys file unreadable`), even if the file
+  before it was good;
 - **more than 24 hours old** by the `fetchedAt` it records (`keys file
   older than 24 hours`): Microsoft asks a bot to refresh its copy at least
   once every 24 hours, so that is the age a key may reach before it is
@@ -275,7 +283,9 @@ the file is:
 - fetched more than 5 minutes ahead of the relay's clock (`keys file
   fetched ahead of this clock`), which means a clock has gone wrong.
 
-Teams sends a delivery again after a 503. With usable keys, a request with
+Each reason is logged after the one prefix `keys unusable: `, so a check
+of the relay's log can match the prefix alone, whatever reasons are added
+later. Teams sends a delivery again after a 503. With usable keys, a request with
 no token gets a 401, so a 401 to an unsigned probe shows the relay has read
 a usable file.
 

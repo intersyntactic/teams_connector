@@ -9,51 +9,30 @@
 /// of its own, so the memory reading Microsoft's ~780 KB document takes is
 /// handed back when it exits.
 ///
-/// Exits 0 once the file is replaced whole. On any failure (a fetch, a
-/// malformed key, a set with no key for Teams, the write) it exits 1 and
-/// leaves the old file as it was; the relays refuse keys more than 24 hours
-/// old, so a run that fails is retried by the next.
+/// Exits 0 once the file is replaced whole, and 64 for a missing or
+/// relative path. Any other way a run ends is non-zero and leaves the old
+/// file as it was: 1 for a failure it expects (a fetch, a redirect, a
+/// malformed Teams key, a set with no key for Teams, the write). The relays
+/// refuse keys more than 24 hours old, so a run that fails is retried by
+/// the next.
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:is_teams_module/is_teams_module.dart';
-import 'package:is_teams_module/src/replace_file_whole.dart';
+import 'package:is_teams_module/src/fetch_teams_keys.dart';
 
 Future<void> main(List<String> args) async {
-  if (args.length != 1 || !args.single.startsWith('/')) {
-    stderr.writeln('usage: fetch_teams_keys <absolute path to write>');
-    exit(64);
-  }
-  final path = args.single;
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
   try {
-    final contents = botFrameworkKeysFileContents(
-      jwks: await fetchBotFrameworkKeySet((url) => _get(client, url)),
-      fetchedAt: DateTime.now(),
+    final ended = await runFetchTeamsKeys(
+      args,
+      get: (url) => getBodyRefusingRedirects(client, url),
+      now: DateTime.now,
+      out: stdout.writeln,
+      err: stderr.writeln,
     );
-    replaceFileWhole(path, jsonEncode(contents));
-    stdout.writeln(
-      'wrote ${contents.objects('keys').length} Teams keys to $path',
-    );
-  } on Exception catch (e) {
-    stderr.writeln('fetch_teams_keys: $e; $path is left as it was');
-    exitCode = 1;
+    exitCode = ended.code;
   } finally {
     client.close(force: true);
   }
-}
-
-Future<String> _get(HttpClient client, Uri url) async {
-  final req = await client.getUrl(url);
-  final res = await req.close().timeout(const Duration(seconds: 10));
-  final body = await res
-      .transform(utf8.decoder)
-      .join()
-      .timeout(const Duration(seconds: 10));
-  if (res.statusCode != HttpStatus.ok) {
-    throw HttpException('GET $url: ${res.statusCode}', uri: url);
-  }
-  return body;
 }

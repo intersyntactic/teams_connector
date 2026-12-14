@@ -46,20 +46,35 @@ final class BotFrameworkKeys {
   /// id: a key rotated out, or a token from somewhere else.
   BotFrameworkKey? byId(String kid) => _byId[kid];
 
+  /// Whether any key in the set may sign for [channelId].
+  bool hasKeyEndorsedFor(String channelId) =>
+      _byId.values.any((k) => k.endorsements.contains(channelId));
+
   /// The RSA signing keys in [jwks], a decoded `{"keys": [...]}` document.
   ///
   /// A key of another type or use is passed over rather than refused, so a
   /// set Microsoft extends with, say, an EC key still yields its RSA keys. A
   /// malformed RSA key is a [JsonFieldException]: half a key set is a fault
-  /// to see, not one to route around.
-  static BotFrameworkKeys parse(JsonObject jwks) => BotFrameworkKeys._({
-    for (final k in jwks.objects('keys'))
-      if (isRsaSigningKey(k))
-        k.string('kid'): BotFrameworkKey(
-          RSAPublicKey(_unsigned(k, 'n'), _unsigned(k, 'e')),
-          (k.stringsOrNull('endorsements') ?? const []).toSet(),
-        ),
-  });
+  /// to see, not one to route around. So are two RSA keys with one `kid`,
+  /// since which of them signed a token could not be told.
+  static BotFrameworkKeys parse(JsonObject jwks) {
+    final byId = <String, BotFrameworkKey>{};
+    for (final k in jwks.objects('keys')) {
+      if (!isRsaSigningKey(k)) continue;
+      final kid = k.string('kid');
+      if (byId.containsKey(kid)) {
+        throw JsonFieldException.at(
+          k.path.named('kid'),
+          'a kid no other key has',
+        );
+      }
+      byId[kid] = BotFrameworkKey(
+        RSAPublicKey(_unsigned(k, 'n'), _unsigned(k, 'e')),
+        (k.stringsOrNull('endorsements') ?? const []).toSet(),
+      );
+    }
+    return BotFrameworkKeys._(byId);
+  }
 }
 
 /// The base64url field [name] of [k] as an unsigned big-endian integer, the

@@ -54,41 +54,54 @@ Future<JsonObject> fetchBotFrameworkKeySet(
 /// What the fetcher writes for [jwks], Microsoft's key set, fetched at
 /// [fetchedAt].
 ///
-/// The whole set is read by [BotFrameworkKeys.parse] first, so a malformed
-/// key throws here and nothing is written. A set with no key endorsed for
-/// `msteams` throws too: written, it would refuse every delivery, where
-/// the file it would replace may still be good.
+/// Only the RSA signing keys endorsed for `msteams` are read whole, so a
+/// malformed key for another channel can't stop the fetch; a malformed
+/// Teams key throws and nothing is written. Every RSA signing key's `kid`
+/// is checked across the whole set, so a Teams key can't share one with a
+/// key the filter drops. What would be written is read back as the relay
+/// reads it, so a file the relay would refuse is never written over one it
+/// may still use.
 JsonObject botFrameworkKeysFileContents({
   required JsonObject jwks,
   required DateTime fetchedAt,
 }) {
-  BotFrameworkKeys.parse(jwks);
-  final keys = [
-    for (final k in jwks.objects('keys'))
-      if (isRsaSigningKey(k) &&
-          (k.stringsOrNull('endorsements') ?? const []).contains(
-            teamsChannelId,
-          ))
-        {
-          'kty': 'RSA',
-          'use': 'sig',
-          'kid': k.string('kid'),
-          'n': k.string('n'),
-          'e': k.string('e'),
-          'endorsements': k.strings('endorsements'),
-        },
-  ];
-  if (keys.isEmpty) {
-    throw const FormatException('the key set has no key endorsed for msteams');
+  final kids = <String>{};
+  for (final k in jwks.objects('keys')) {
+    if (!isRsaSigningKey(k)) continue;
+    final kid = k.stringOrNull('kid');
+    if (kid != null && !kids.add(kid)) {
+      throw JsonFieldException.at(
+        k.path.named('kid'),
+        'a kid no other key has',
+      );
+    }
   }
-  return JsonObject.of({
+  final contents = JsonObject.of({
     'fetchedAt': fetchedAt.toUtc().toIso8601String(),
-    'keys': keys,
+    'keys': [
+      for (final k in jwks.objects('keys'))
+        if (isRsaSigningKey(k) &&
+            (k.stringsOrNull('endorsements') ?? const []).contains(
+              teamsChannelId,
+            ))
+          {
+            'kty': 'RSA',
+            'use': 'sig',
+            'kid': k.string('kid'),
+            'n': k.string('n'),
+            'e': k.string('e'),
+            'endorsements': k.strings('endorsements'),
+          },
+    ],
   });
+  readBotFrameworkKeysFile(contents);
+  return contents;
 }
 
 /// The keys in a file [botFrameworkKeysFileContents] wrote, and when they
-/// were fetched. Throws a [FormatException] for anything else.
+/// were fetched. Throws a [FormatException] for anything else, and for a
+/// file with no key endorsed for `msteams`: read as usable, it would refuse
+/// every delivery with a 401, which Teams never sends again.
 ({DateTime fetchedAt, BotFrameworkKeys keys}) readBotFrameworkKeysFile(
   JsonObject contents,
 ) {
@@ -99,8 +112,19 @@ JsonObject botFrameworkKeysFileContents({
       'a UTC ISO-8601 time',
     );
   }
-  return (fetchedAt: fetchedAt, keys: BotFrameworkKeys.parse(contents));
+  final keys = BotFrameworkKeys.parse(contents);
+  if (!keys.hasKeyEndorsedFor(teamsChannelId)) {
+    throw JsonFieldException.at(
+      contents.path.named('keys'),
+      'at least one RSA signing key endorsed for $teamsChannelId',
+    );
+  }
+  return (fetchedAt: fetchedAt, keys: keys);
 }
+
+/// What every [KeysFileProblem.reason] starts with, so a log reader can
+/// match one text for all of them, including any added later.
+const keysUnusablePrefix = 'keys unusable: ';
 
 /// Why a relay has no keys to check a token against: each answered 503, so
 /// Teams sends the delivery again.
@@ -110,9 +134,28 @@ enum KeysFileProblem {
   tooOld('keys file older than 24 hours'),
   fetchedInTheFuture('keys file fetched ahead of this clock');
 
-  const KeysFileProblem(this.reason);
+  const KeysFileProblem(this._what);
 
-  final String reason;
+  final String _what;
+
+  /// The problem as a log line reads it, after [keysUnusablePrefix].
+  String get reason => '$keysUnusablePrefix$_what';
+}
+
+/// The absolute path of a keys file.
+final class BotFrameworkKeysFilePath {
+  const BotFrameworkKeysFilePath._(this.path);
+
+  /// [s] as a keys file's path, or null when it isn't an absolute path.
+  static BotFrameworkKeysFilePath? parse(String s) =>
+      s.startsWith('/') && !s.contains('\x00')
+      ? BotFrameworkKeysFilePath._(s)
+      : null;
+
+  final String path;
+
+  @override
+  String toString() => path;
 }
 
 /// The keys a relay may check a token against now, or why it has none.
@@ -130,8 +173,9 @@ final class NoUsableBotFrameworkKeys implements BotFrameworkKeysNow {
   final KeysFileProblem problem;
 }
 
-/// What tells one version of a file from the next: a rename over it
-/// changes both, and reading it whole is only worth doing when one has.
+/// What tells one version of a file from the next: each fetch writes a new
+/// file hours after the last, so its modified time differs, and reading the
+/// file whole is only worth doing when the version has changed.
 typedef FileVersion = ({DateTime modified, int size});
 
 /// The relay's keys, read from the file at [path], which another program
@@ -142,18 +186,23 @@ typedef FileVersion = ({DateTime modified, int size});
 /// use from the next delivery with no restart. A file that can't be read
 /// leaves no keys, never the previous file's: the fetcher replaces the
 /// file whole, so a bad one is a fault to see, not one to route around.
+/// A read the system refused is tried again at the next delivery, since
+/// fixing a permission changes neither modified time nor size; contents
+/// that don't parse are not, since only a new file changes them.
 final class BotFrameworkKeysFromFile {
   BotFrameworkKeysFromFile(
     this.path, {
     FileVersion? Function()? versionOfFile,
     String Function()? readFile,
     this.log = _ignore,
-  }) : versionOfFile = versionOfFile ?? (() => _versionOf(File(path))),
-       readFile = readFile ?? File(path).readAsStringSync;
+  }) : versionOfFile = versionOfFile ?? (() => _versionOf(File(path.path))),
+       readFile = readFile ?? File(path.path).readAsStringSync;
 
-  final String path;
+  final BotFrameworkKeysFilePath path;
 
-  /// The file's version, or null when there is no file.
+  /// The file's version, or null when there is no file. Throws a
+  /// [FileSystemException] when the system won't say, such as for a
+  /// directory this user can't enter.
   final FileVersion? Function() versionOfFile;
 
   /// The file's contents, throwing a [FileSystemException] when it can't be
@@ -164,23 +213,33 @@ final class BotFrameworkKeysFromFile {
 
   FileVersion? _readVersion;
   ({DateTime fetchedAt, BotFrameworkKeys keys})? _read;
+  String? _lastLogged;
 
   /// The keys to check a token against at [now].
   BotFrameworkKeysNow current(DateTime now) {
     final FileVersion? version;
     try {
       version = versionOfFile();
-    } on FileSystemException {
+    } on FileSystemException catch (e) {
+      _logOnce(KeysFileProblem.unreadable, e);
       return _nothing(KeysFileProblem.unreadable);
     }
-    if (version == null) return _nothing(KeysFileProblem.missing);
+    if (version == null) {
+      _lastLogged = null;
+      return _nothing(KeysFileProblem.missing);
+    }
     if (version != _readVersion) {
-      _readVersion = version;
       try {
         _read = readBotFrameworkKeysFile(JsonObject.decode(readFile()));
+        _readVersion = version;
+        _lastLogged = null;
+      } on FileSystemException catch (e) {
+        _logOnce(KeysFileProblem.unreadable, e);
+        return _nothing(KeysFileProblem.unreadable);
       } on Exception catch (e) {
         _read = null;
-        log('teams keys: $path unreadable: $e');
+        _readVersion = version;
+        _logOnce(KeysFileProblem.unreadable, e);
       }
     }
     final read = _read;
@@ -205,11 +264,33 @@ final class BotFrameworkKeysFromFile {
     return NoUsableBotFrameworkKeys(problem);
   }
 
+  /// Logs why the keys are unusable, once until the reason changes, so a
+  /// problem that lasts doesn't log a line per delivery.
+  void _logOnce(KeysFileProblem problem, Exception cause) {
+    final line = '${problem.reason}: $path: $cause';
+    if (line == _lastLogged) return;
+    _lastLogged = line;
+    log(line);
+  }
+
+  /// `stat` reports a path it can't reach as not found, so a not-found is
+  /// checked by opening the file: only "no such file" means it's missing.
   static FileVersion? _versionOf(File file) {
     final stat = file.statSync();
-    if (stat.type == FileSystemEntityType.notFound) return null;
-    return (modified: stat.modified, size: stat.size);
+    if (stat.type != FileSystemEntityType.notFound) {
+      return (modified: stat.modified, size: stat.size);
+    }
+    try {
+      file.openSync().closeSync();
+    } on FileSystemException catch (e) {
+      if (e.osError?.errorCode == _noSuchFileOrDirectory) return null;
+      rethrow;
+    }
+    return null;
   }
+
+  /// ENOENT, the same number on Linux and macOS.
+  static const _noSuchFileOrDirectory = 2;
 
   static void _ignore(String line) {}
 }

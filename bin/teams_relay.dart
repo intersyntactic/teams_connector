@@ -122,7 +122,8 @@ Future<void> main() async {
   // until it answers, every delivery gets a 503 and Teams sends it again.
 
   final rawKeysFile = env['TEAMS_KEYS_FILE'] ?? '';
-  if (!rawKeysFile.startsWith('/')) {
+  final keysFile = BotFrameworkKeysFilePath.parse(rawKeysFile);
+  if (keysFile == null) {
     stderr.writeln(
       rawKeysFile.isEmpty
           ? 'abort: TEAMS_KEYS_FILE not set'
@@ -130,7 +131,7 @@ Future<void> main() async {
     );
     exit(78);
   }
-  final keys = BotFrameworkKeysFromFile(rawKeysFile, log: stderr.writeln);
+  final keys = BotFrameworkKeysFromFile(keysFile, log: stderr.writeln);
   // Read at boot only to say so: the fetcher may run after the relay
   // starts, and until it does every delivery gets a 503.
   if (keys.current(DateTime.now()) case NoUsableBotFrameworkKeys(
@@ -138,7 +139,7 @@ Future<void> main() async {
   )) {
     stderr.writeln(
       'warning: ${problem.reason}; requests get 503 until fetch_teams_keys '
-      'writes $rawKeysFile',
+      'writes $keysFile',
     );
   }
 
