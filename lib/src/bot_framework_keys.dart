@@ -3,8 +3,9 @@
 /// (`https://login.botframework.com/v1/.well-known/keys`).
 ///
 /// They are PUBLIC keys, so the gate holds nothing a leak would hurt, only
-/// the bot's app id, which is printed in the app's own manifest. Fetching and refreshing the set (Microsoft asks for at least once
-/// a day) is the caller's, so the gate that reads it stays pure.
+/// the bot's app id, which is printed in the app's own manifest. Fetching
+/// the set is a separate program's (bin/fetch_teams_keys.dart), so the gate
+/// that reads it stays pure and the relay makes no outbound request.
 library;
 
 import 'dart:convert';
@@ -12,6 +13,16 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:pointycastle/asymmetric/api.dart';
+
+/// The channel id a Teams activity carries, and the endorsement a key needs
+/// to sign one.
+const teamsChannelId = 'msteams';
+
+/// Whether [k], one JWK, is an RSA key for signatures: the only kind the
+/// gate checks a token against.
+bool isRsaSigningKey(JsonObject k) =>
+    // wire-ok: a JWK's kty and use, each checked against the one we accept.
+    k.stringOrNull('kty') == 'RSA' && (k.stringOrNull('use') ?? 'sig') == 'sig';
 
 /// One signing key, and the channels it is endorsed for.
 final class BotFrameworkKey {
@@ -43,8 +54,7 @@ final class BotFrameworkKeys {
   /// to see, not one to route around.
   static BotFrameworkKeys parse(JsonObject jwks) => BotFrameworkKeys._({
     for (final k in jwks.objects('keys'))
-      if (k.stringOrNull('kty') == 'RSA' &&
-          (k.stringOrNull('use') ?? 'sig') == 'sig')
+      if (isRsaSigningKey(k))
         k.string('kid'): BotFrameworkKey(
           RSAPublicKey(_unsigned(k, 'n'), _unsigned(k, 'e')),
           (k.stringsOrNull('endorsements') ?? const []).toSet(),

@@ -76,7 +76,7 @@ void main() {
   late HttpServer server;
   late HttpClient client;
   late List<String> logged;
-  late BotFrameworkKeySource keys;
+  late BotFrameworkKeysFromFile keys;
 
   final dialog = teamsDialog(
     title: 'Call settings',
@@ -86,13 +86,7 @@ void main() {
   setUp(() async {
     logged = [];
     logbook = await _FakeLogbook.start();
-    keys = BotFrameworkKeySource(
-      get: (url) async => url.path.endsWith('openidconfiguration')
-          ? jsonEncode({'jwks_uri': 'https://login.botframework.com/k'})
-          : jwksJson,
-      now: () => now,
-    );
-    await keys.refresh();
+    keys = keysFromFile();
     final relay = RelayServer.projecting(
       check: TeamsDeliveryCheck(
         spec: TeamsSourceSpec(
@@ -361,34 +355,51 @@ void main() {
     expect(logbook.recorded, isEmpty);
   });
 
-  test('says "try again" while it has no keys', () async {
-    final noKeys = BotFrameworkKeySource(
-      get: (url) async => throw HttpException('down', uri: url),
-      now: () => now,
-    );
-    final relay = RelayServer.projecting(
-      check: TeamsDeliveryCheck(
-        spec: TeamsSourceSpec(
-          botAppIds: {appBot},
-          tenants: TenantsTaken.only({tenant})!,
-        ),
-        keys: noKeys,
+  for (final (name, noUsableKeys, problem) in [
+    (
+      'there is no keys file',
+      () => BotFrameworkKeysFromFile(
+        '/keys.json',
+        versionOfFile: () => null,
+        readFile: () => throw const FileSystemException('no file'),
       ),
-      logbook: logbook.socket,
-      path: RelayPath.parse('/api/messages')!,
-      budget: const Duration(seconds: 2),
-      rate: WriteRateBound(perMinute: 600, burst: 60),
-      log: logged.add,
-    );
-    final other = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => other.close(force: true));
-    unawaited(relay.serve(other));
-    final req = await client.post('127.0.0.1', other.port, '/api/messages');
-    req.headers.set('authorization', 'Bearer ${signedToken()}');
-    req.add(utf8.encode(jsonEncode(message())));
-    final res = await req.close();
-    await res.drain<void>();
-    expect(res.statusCode, 503);
-    expect(logbook.recorded, isEmpty);
-  });
+      KeysFileProblem.missing,
+    ),
+    (
+      'its keys are more than a day old',
+      () => keysFromFile(
+        fetchedAt: now.subtract(const Duration(hours: 24, seconds: 1)),
+      ),
+      KeysFileProblem.tooOld,
+    ),
+  ]) {
+    test('says "try again", and why, while $name', () async {
+      final relay = RelayServer.projecting(
+        check: TeamsDeliveryCheck(
+          spec: TeamsSourceSpec(
+            botAppIds: {appBot},
+            tenants: TenantsTaken.only({tenant})!,
+          ),
+          keys: noUsableKeys(),
+        ),
+        logbook: logbook.socket,
+        path: RelayPath.parse('/api/messages')!,
+        budget: const Duration(seconds: 2),
+        rate: WriteRateBound(perMinute: 600, burst: 60),
+        now: () => now,
+        log: logged.add,
+      );
+      final other = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => other.close(force: true));
+      unawaited(relay.serve(other));
+      final req = await client.post('127.0.0.1', other.port, '/api/messages');
+      req.headers.set('authorization', 'Bearer ${signedToken()}');
+      req.add(utf8.encode(jsonEncode(message())));
+      final res = await req.close();
+      await res.drain<void>();
+      expect(res.statusCode, 503);
+      expect(logbook.recorded, isEmpty);
+      expect(logged.single, contains(problem.reason));
+    });
+  }
 }

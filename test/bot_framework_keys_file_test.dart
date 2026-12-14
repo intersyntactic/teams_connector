@@ -1,0 +1,273 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:checked_json/checked_json.dart';
+import 'package:is_teams_module/is_teams_module.dart';
+import 'package:is_teams_module/src/replace_file_whole.dart';
+import 'package:test/test.dart';
+
+import 'support/fixtures.dart';
+
+final jwksUri = Uri.parse('https://login.botframework.com/v1/.well-known/keys');
+
+/// Microsoft's key set as the fixtures make it, with a certificate chain on
+/// each key, as Microsoft serves them.
+JsonObject servedKeySet() {
+  final jwks = JsonObject.decode(jwksJson);
+  return JsonObject.of({
+    'keys': [
+      for (final k in jwks.objects('keys'))
+        {
+          ...k,
+          'x5t': 'thumbprint',
+          'x5c': ['MIIcertificate-chain'],
+        },
+    ],
+  });
+}
+
+void main() {
+  setUpAll(setUpKeys);
+
+  group('fetching', () {
+    test('fetches the OpenID document, then the key set it names', () async {
+      final fetched = <Uri>[];
+      final jwks = await fetchBotFrameworkKeySet((url) async {
+        fetched.add(url);
+        return url == botFrameworkOpenIdDocument
+            ? jsonEncode({'jwks_uri': jwksUri.toString()})
+            : jwksJson;
+      });
+      expect(fetched, [botFrameworkOpenIdDocument, jwksUri]);
+      expect(jwks.objects('keys'), hasLength(3));
+    });
+
+    test('refuses a key set served over plain http', () {
+      expect(
+        fetchBotFrameworkKeySet(
+          (url) async => jsonEncode({
+            'jwks_uri': 'http://login.botframework.com/v1/.well-known/keys',
+          }),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    });
+  });
+
+  group('what the fetcher writes', () {
+    test('only the RSA keys endorsed for msteams, and only what the gate '
+        'reads of them', () {
+      final contents = botFrameworkKeysFileContents(
+        jwks: servedKeySet(),
+        fetchedAt: now,
+      );
+      final written = contents.objects('keys');
+      expect(written.map((k) => k.string('kid')), ['k1']);
+      expect(written.single.keys, {
+        'kty',
+        'use',
+        'kid',
+        'n',
+        'e',
+        'endorsements',
+      });
+      expect(contents.string('fetchedAt'), '2026-11-06T10:00:00.000Z');
+    });
+
+    test('reads back as the same key the gate would have used', () {
+      final read = readBotFrameworkKeysFile(
+        JsonObject.decode(
+          jsonEncode(
+            botFrameworkKeysFileContents(jwks: servedKeySet(), fetchedAt: now),
+          ),
+        ),
+      );
+      expect(read.fetchedAt, now);
+      final key = read.keys.byId('k1')!;
+      expect(key.key.modulus, keys.byId('k1')!.key.modulus);
+      expect(key.key.exponent, keys.byId('k1')!.key.exponent);
+      expect(key.endorsements, {'msteams', 'skype'});
+      expect(read.keys.byId('k2'), isNull);
+    });
+
+    test('writes nothing for a set with a malformed key', () {
+      final jwks = JsonObject.of({
+        'keys': [
+          ...servedKeySet().objects('keys'),
+          {'kty': 'RSA', 'kid': 'bad', 'n': '***', 'e': 'AQAB'},
+        ],
+      });
+      expect(
+        () => botFrameworkKeysFileContents(jwks: jwks, fetchedAt: now),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('writes nothing for a set with no key endorsed for msteams', () {
+      final jwks = JsonObject.of({
+        'keys': [
+          for (final k in servedKeySet().objects('keys'))
+            if (k.string('kid') != 'k1') k,
+        ],
+      });
+      expect(
+        () => botFrameworkKeysFileContents(jwks: jwks, fetchedAt: now),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('refuses a file whose fetch time is not UTC', () {
+      final contents = JsonObject.of({
+        ...botFrameworkKeysFileContents(jwks: servedKeySet(), fetchedAt: now),
+        'fetchedAt': '2026-11-06T10:00:00',
+      });
+      expect(
+        () => readBotFrameworkKeysFile(contents),
+        throwsA(isA<FormatException>()),
+      );
+    });
+  });
+
+  group('the relay reading the file', () {
+    late FileVersion? version;
+    late String contents;
+    late int reads;
+    late List<String> logged;
+
+    String written({DateTime? fetchedAt}) => jsonEncode(
+      botFrameworkKeysFileContents(
+        jwks: servedKeySet(),
+        fetchedAt: fetchedAt ?? now,
+      ),
+    );
+
+    setUp(() {
+      contents = written();
+      version = (modified: now, size: contents.length);
+      reads = 0;
+      logged = [];
+    });
+
+    BotFrameworkKeysFromFile reader() => BotFrameworkKeysFromFile(
+      '/keys.json',
+      versionOfFile: () => version,
+      readFile: () {
+        reads++;
+        return contents;
+      },
+      log: logged.add,
+    );
+
+    KeysFileProblem? problemAt(BotFrameworkKeysFromFile r, DateTime at) =>
+        switch (r.current(at)) {
+          UsableBotFrameworkKeys() => null,
+          NoUsableBotFrameworkKeys(:final problem) => problem,
+        };
+
+    test('uses keys up to 24 hours old, and refuses them after', () {
+      final r = reader();
+      expect(problemAt(r, now), isNull);
+      expect(problemAt(r, now.add(botFrameworkKeysMaxAge)), isNull);
+      expect(
+        problemAt(
+          r,
+          now.add(botFrameworkKeysMaxAge + const Duration(seconds: 1)),
+        ),
+        KeysFileProblem.tooOld,
+      );
+    });
+
+    test('refuses keys fetched more than five minutes ahead of its clock', () {
+      final r = reader();
+      expect(problemAt(r, now.subtract(botFrameworkKeysMaxAhead)), isNull);
+      expect(
+        problemAt(
+          r,
+          now.subtract(botFrameworkKeysMaxAhead + const Duration(seconds: 1)),
+        ),
+        KeysFileProblem.fetchedInTheFuture,
+      );
+    });
+
+    test('reads the file once while it is unchanged', () {
+      final r = reader();
+      for (var i = 0; i < 5; i++) {
+        r.current(now);
+      }
+      expect(reads, 1);
+    });
+
+    test('reads a replaced file at the next delivery, with no restart', () {
+      final r = reader();
+      final later = now.add(const Duration(hours: 30));
+      expect(problemAt(r, later), KeysFileProblem.tooOld);
+      contents = written(fetchedAt: later);
+      version = (modified: later, size: contents.length);
+      expect(problemAt(r, later), isNull);
+      expect(reads, 2);
+    });
+
+    test('has no keys while there is no file, and reads one that comes', () {
+      version = null;
+      final r = reader();
+      expect(problemAt(r, now), KeysFileProblem.missing);
+      expect(reads, 0);
+      version = (modified: now, size: contents.length);
+      expect(problemAt(r, now), isNull);
+    });
+
+    test("an unreadable file leaves no keys, never the last file's", () {
+      final r = reader();
+      expect(problemAt(r, now), isNull);
+      contents = '{"fetchedAt": "half a fi';
+      version = (modified: now.add(const Duration(hours: 1)), size: 23);
+      expect(problemAt(r, now), KeysFileProblem.unreadable);
+      expect(logged.single, contains('unreadable'));
+    });
+
+    test('a file that is back after going missing is read again', () {
+      final r = reader();
+      expect(problemAt(r, now), isNull);
+      final was = version;
+      version = null;
+      expect(problemAt(r, now), KeysFileProblem.missing);
+      version = was;
+      expect(problemAt(r, now), isNull);
+      expect(reads, 2);
+    });
+
+    test('reads a real file from disk', () {
+      final dir = Directory.systemTemp.createTempSync('teams-keys');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/keys.json';
+      final r = BotFrameworkKeysFromFile(path);
+      expect(problemAt(r, now), KeysFileProblem.missing);
+      replaceFileWhole(path, written());
+      expect(problemAt(r, now), isNull);
+    });
+  });
+
+  group('replacing the file whole', () {
+    late Directory dir;
+
+    setUp(() => dir = Directory.systemTemp.createTempSync('teams-keys'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('replaces it, leaving nothing beside it', () {
+      final path = '${dir.path}/keys.json';
+      replaceFileWhole(path, 'first');
+      replaceFileWhole(path, 'second');
+      expect(File(path).readAsStringSync(), 'second');
+      expect(dir.listSync().map((e) => e.path), [path]);
+    });
+
+    test('throws and writes nothing when it cannot write', () {
+      final path = '${dir.path}/missing/keys.json';
+      expect(
+        () => replaceFileWhole(path, 'contents'),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(dir.listSync(), isEmpty);
+    });
+  });
+}

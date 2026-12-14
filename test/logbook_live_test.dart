@@ -30,13 +30,7 @@ void main() {
     () async {
       setUpKeys();
       final logged = <String>[];
-      final keys = BotFrameworkKeySource(
-        get: (url) async => url.path.endsWith('openidconfiguration')
-            ? jsonEncode({'jwks_uri': 'https://login.botframework.com/k'})
-            : jwksJson,
-        now: () => now,
-      );
-      await keys.refresh();
+      final keys = keysFromFile();
       final relay = RelayServer.projecting(
         check: TeamsDeliveryCheck(
           spec: TeamsSourceSpec(
