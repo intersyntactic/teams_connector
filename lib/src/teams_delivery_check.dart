@@ -14,7 +14,8 @@ import 'package:is_relay/is_relay.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show RelayedEventSource;
 
-import 'key_source.dart';
+import 'bot_framework_keys.dart';
+import 'bot_framework_keys_file.dart';
 import 'teams_event_translator.dart';
 import 'teams_gate.dart';
 
@@ -24,22 +25,23 @@ final class TeamsDeliveryCheck
 
   final TeamsSourceSpec spec;
 
-  /// Refreshed behind requests, never fetched for one: a request that
-  /// arrives before any keys have is refused, and Teams sends it again.
-  final BotFrameworkKeySource keys;
+  /// Read from the file the machine's key fetcher writes, never fetched:
+  /// a delivery that arrives while there are no usable keys is refused
+  /// with a 503, and Teams sends it again.
+  final BotFrameworkKeysFromFile keys;
 
   @override
   RelayedEventSource get source => teamsEventSource;
 
   @override
   HeaderCheck<TeamsToken> checkHeaders(DeliveryHeaders headers, DateTime now) {
-    final keySet = keys.current();
-    if (keySet == null) {
-      // Not the sender's fault: no key set has arrived from Microsoft yet.
-      return const HeadersRefused(
-        RefusalStatus.serviceUnavailable,
-        'no keys yet',
-      );
+    final BotFrameworkKeys keySet;
+    switch (keys.current(now)) {
+      case UsableBotFrameworkKeys(:final keys):
+        keySet = keys;
+      case NoUsableBotFrameworkKeys(:final problem):
+        // Not the sender's fault: the fetcher hasn't written usable keys.
+        return HeadersRefused(RefusalStatus.serviceUnavailable, problem.reason);
     }
     return switch (teamsToken(
       spec: spec,

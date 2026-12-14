@@ -4,8 +4,9 @@
 /// The way in: [TeamsDeliveryCheck], the Teams check is_relay's projecting
 /// `RelayServer` runs on every delivery; [teamsGate], the checks it makes
 /// and the [TeamsEvent] it makes, whose projection is what is recorded;
-/// the keys it checks signatures against, [BotFrameworkKeys], fetched by
-/// [BotFrameworkKeySource]; [teamsRecordedEvent], which reads a recorded
+/// the keys it checks signatures against, [BotFrameworkKeys], which the
+/// relay reads with [BotFrameworkKeysFromFile] from the file the machine's
+/// key fetcher writes; [teamsRecordedEvent], which reads a recorded
 /// projection back into the same event, for whatever reads the logbook; and
 /// [TeamsEventTranslator], which translates each recorded event into the
 /// docking station's terms. Translators bring things in; drawings take
@@ -18,7 +19,7 @@
 library;
 
 export 'src/bot_framework_keys.dart';
-export 'src/key_source.dart';
+export 'src/bot_framework_keys_file.dart';
 export 'src/teams_delivery_check.dart';
 export 'src/teams_event.dart';
 export 'src/teams_event_translator.dart';

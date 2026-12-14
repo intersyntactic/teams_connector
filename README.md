@@ -178,8 +178,9 @@ message became.
 ## Status
 
 The way in is here: the relay (`bin/teams_relay.dart`, on is_relay's
-`RelayServer`) serves `POST /api/messages`, fetches Microsoft's keys and
-refreshes them behind requests (`lib/src/key_source.dart`), passes each
+`RelayServer`) serves `POST /api/messages`, reads Microsoft's keys from the
+file the machine's key fetcher writes (`bin/fetch_teams_keys.dart`,
+`lib/src/bot_framework_keys_file.dart`), passes each
 delivery through the gate (`lib/src/teams_gate.dart`), and records the
 `TeamsEvent` projection it makes (`lib/src/teams_event.dart`). The docking
 station reads each recorded projection back through `TeamsEventTranslator`
@@ -211,8 +212,11 @@ a station coloured by who wrote it, people and agents alike.
 ## Running the relay
 
 ```
+dart run bin/fetch_teams_keys.dart /var/lib/intersyntactic-teams-keys/keys.json
+
 TEAMS_APP_IDS=<the bots' app ids, comma-separated> TEAMS_TENANT_ALLOWLIST=<tenant ids, comma-separated> \
 LOGBOOK_SOCKET=<the logbook's writer's Unix socket> \
+TEAMS_KEYS_FILE=/var/lib/intersyntactic-teams-keys/keys.json \
   dart run bin/teams_relay.dart
 ```
 
@@ -231,7 +235,57 @@ For the arm64 box:
 mkdir -p build
 dart compile exe bin/teams_relay.dart --target-os linux --target-arch arm64 \
   -o build/teams_relay-linux-arm64
+dart compile exe bin/fetch_teams_keys.dart --target-os linux --target-arch arm64 \
+  -o build/fetch_teams_keys-linux-arm64
 ```
+
+### Microsoft's keys: one fetcher per machine, a file every relay reads
+
+The relay makes no outbound request. `fetch_teams_keys` is the only thing
+that talks to Microsoft. It's a program of its own, run on a timer once per
+machine, not once per relay: the keys are the Bot Framework channel's, the
+same for every bot and tenant. Which bot a delivery is for is the token's
+audience, which each relay checks against its own `TEAMS_APP_IDS`.
+
+Each run fetches the OpenID document and the key set it names (about
+780 KB, nearly all of it certificate chains), refusing any redirect. It
+keeps only the RSA signing keys endorsed for `msteams`: their `kid`, `n`,
+`e` and endorsements, about 48 KB. Those are read with the gate's own
+parser, so a malformed Teams key, or two Teams keys with one `kid`, fails
+the run. The result is read back the way the relay
+reads it before it is written. The file is written beside its final name
+(clearing any half-written file a killed run left there), flushed, then
+renamed over it, so a relay reads the old file or the new one, never part
+of either. The run then exits, so the memory reading Microsoft's document
+took goes back to the system: kept inside a long-lived relay, that one
+burst grew the Dart runtime's young-object space for good. A run exits 0
+once the file is replaced, 64 for a missing or relative path, and
+non-zero otherwise, leaving the old file as it was.
+
+The relay checks the file's modified time and size on every delivery and
+reads it again when either changes, so new keys are in use from the next
+delivery with no restart. A read the system refused, such as for a
+permission, is tried again at the next delivery, so fixing the permission
+needs no new file. It answers 503, never trusting older keys, when the file
+is:
+
+- missing (`no keys file`);
+- unreadable, in a directory the relay can't enter, malformed, or holding
+  no key endorsed for `msteams` (`keys file unreadable`), even if the file
+  before it was good;
+- **more than 24 hours old** by the `fetchedAt` it records (`keys file
+  older than 24 hours`): Microsoft asks a bot to refresh its copy at least
+  once every 24 hours, so that is the age a key may reach before it is
+  refused. Run the fetcher every 12 hours and retry a failed run, so one
+  bad fetch never takes the relays down;
+- fetched more than 5 minutes ahead of the relay's clock (`keys file
+  fetched ahead of this clock`), which means a clock has gone wrong.
+
+Each reason is logged after the one prefix `keys unusable: `, so a check
+of the relay's log can match the prefix alone, whatever reasons are added
+later. Teams sends a delivery again after a 503. With usable keys, a request with
+no token gets a 401, so a 401 to an unsigned probe shows the relay has read
+a usable file.
 
 ## What the Teams relay vouches for, and the risk it carries
 
@@ -295,15 +349,15 @@ from emitting approvals at all, would end approvals from Teams.
    (`message:<id>`, `conversationUpdate:<id>`, `invoke:<id>`), so a resend
    of the same activity is decided once, even if its bytes differ.
 8. **Configuration that fails closed.** With `TEAMS_APP_IDS`,
-   `TEAMS_TENANT_ALLOWLIST` or `LOGBOOK_SOCKET` missing or malformed, the
-   relay refuses to start (exit 78) rather than starting and refusing
-   everything; an empty tenant list can't mean "every tenant". Microsoft's
-   signing keys are fetched once at boot and then refreshed every 12 hours
-   in the background, read from memory, so no request waits on a fetch.
-   Until the first set arrives, every delivery is answered 503 at the door,
-   and a failed refresh keeps the last set. A token signed by a key
-   Microsoft published since the last fetch is refused 401 rather than
-   503, so Teams doesn't resend it: also a gap still to close.
+   `TEAMS_TENANT_ALLOWLIST`, `LOGBOOK_SOCKET` or `TEAMS_KEYS_FILE` missing
+   or malformed, the relay refuses to start (exit 78) rather than starting
+   and refusing everything; an empty tenant list can't mean "every
+   tenant". Microsoft's signing keys come from the machine's keys file
+   (above), never fetched for a request. While that file is missing,
+   unreadable, more than 24 hours old or from ahead of the clock, every
+   delivery is answered 503 at the door. A token signed by a key Microsoft
+   published since the last fetch is refused 401 rather than 503, so
+   Teams doesn't resend it: also a gap still to close.
 
 ## Running the tests
 

@@ -52,6 +52,22 @@ void setUpKeys() {
   keys = BotFrameworkKeys.parse(JsonObject.decode(jwksJson));
 }
 
+/// A relay's keys, read from a file as the fetcher would write [jwksJson]
+/// at [fetchedAt]: held in memory, never on disk.
+BotFrameworkKeysFromFile keysFromFile({DateTime? fetchedAt}) {
+  final contents = jsonEncode(
+    botFrameworkKeysFileContents(
+      jwks: JsonObject.decode(jwksJson),
+      fetchedAt: fetchedAt ?? now,
+    ),
+  );
+  return BotFrameworkKeysFromFile(
+    BotFrameworkKeysFilePath.parse('/keys.json')!,
+    versionOfFile: () => (modified: now, size: contents.length),
+    readFile: () => contents,
+  );
+}
+
 Map<String, Object?> message({
   String id = '1730881234567',
   String text = 'Looks right to me',

@@ -3,8 +3,9 @@
 /// (`https://login.botframework.com/v1/.well-known/keys`).
 ///
 /// They are PUBLIC keys, so the gate holds nothing a leak would hurt, only
-/// the bot's app id, which is printed in the app's own manifest. Fetching and refreshing the set (Microsoft asks for at least once
-/// a day) is the caller's, so the gate that reads it stays pure.
+/// the bot's app id, which is printed in the app's own manifest. Fetching
+/// the set is a separate program's (bin/fetch_teams_keys.dart), so the gate
+/// that reads it stays pure and the relay makes no outbound request.
 library;
 
 import 'dart:convert';
@@ -12,6 +13,16 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:pointycastle/asymmetric/api.dart';
+
+/// The channel id a Teams activity carries, and the endorsement a key needs
+/// to sign one.
+const teamsChannelId = 'msteams';
+
+/// Whether [k], one JWK, is an RSA key for signatures: the only kind the
+/// gate checks a token against.
+bool isRsaSigningKey(JsonObject k) =>
+    // wire-ok: a JWK's kty and use, each checked against the one we accept.
+    k.stringOrNull('kty') == 'RSA' && (k.stringOrNull('use') ?? 'sig') == 'sig';
 
 /// One signing key, and the channels it is endorsed for.
 final class BotFrameworkKey {
@@ -35,21 +46,35 @@ final class BotFrameworkKeys {
   /// id: a key rotated out, or a token from somewhere else.
   BotFrameworkKey? byId(String kid) => _byId[kid];
 
+  /// Whether any key in the set may sign for Teams ([teamsChannelId]).
+  bool get hasKeyEndorsedForTeams =>
+      _byId.values.any((k) => k.endorsements.contains(teamsChannelId));
+
   /// The RSA signing keys in [jwks], a decoded `{"keys": [...]}` document.
   ///
   /// A key of another type or use is passed over rather than refused, so a
   /// set Microsoft extends with, say, an EC key still yields its RSA keys. A
   /// malformed RSA key is a [JsonFieldException]: half a key set is a fault
-  /// to see, not one to route around.
-  static BotFrameworkKeys parse(JsonObject jwks) => BotFrameworkKeys._({
-    for (final k in jwks.objects('keys'))
-      if (k.stringOrNull('kty') == 'RSA' &&
-          (k.stringOrNull('use') ?? 'sig') == 'sig')
-        k.string('kid'): BotFrameworkKey(
-          RSAPublicKey(_unsigned(k, 'n'), _unsigned(k, 'e')),
-          (k.stringsOrNull('endorsements') ?? const []).toSet(),
-        ),
-  });
+  /// to see, not one to route around. So are two RSA keys with one `kid`,
+  /// since which of them signed a token could not be told.
+  static BotFrameworkKeys parse(JsonObject jwks) {
+    final byId = <String, BotFrameworkKey>{};
+    for (final k in jwks.objects('keys')) {
+      if (!isRsaSigningKey(k)) continue;
+      final kid = k.string('kid');
+      if (byId.containsKey(kid)) {
+        throw JsonFieldException.at(
+          k.path.named('kid'),
+          'a kid no other key has',
+        );
+      }
+      byId[kid] = BotFrameworkKey(
+        RSAPublicKey(_unsigned(k, 'n'), _unsigned(k, 'e')),
+        (k.stringsOrNull('endorsements') ?? const []).toSet(),
+      );
+    }
+    return BotFrameworkKeys._(byId);
+  }
 }
 
 /// The base64url field [name] of [k] as an unsigned big-endian integer, the
