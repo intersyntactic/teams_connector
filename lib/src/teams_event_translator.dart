@@ -1,6 +1,5 @@
 import 'package:is_annotation_shapes/is_annotation_shapes.dart'
     show ApprovedVerdict, HeldOffVerdict, VerdictOnShownMessage;
-import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show AddressInExternalSystem, ConversationKind, PostsUnderWebAddress;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
@@ -54,31 +53,14 @@ final teamsEventSource = RelayedEventSource.parse('teams')!;
 /// `conversationUpdate:<id>` for a join, and `invoke:<id>` for a press. Teams
 /// sends a redelivery with the same activity id, so the two events it makes
 /// share a key; two activities have two.
-final class TeamsEventTranslator implements TranslatesRelayedEvents<(), ()> {
+final class TeamsEventTranslator implements TranslatesRelayedEvents {
   const TeamsEventTranslator();
 
   @override
   RelayedEventSource get source => teamsEventSource;
 
-  // It remembers nothing: what a delivery means is read from that delivery.
   @override
-  () get start => ();
-
-  @override
-  () get nothingLearnt => ();
-
-  @override
-  () remember(() memory, () learnt) => ();
-
-  @override
-  ()? learntFromJson(JsonObject json) => json.isEmpty ? () : null;
-
-  @override
-  JsonObject learntToJson(() learnt) => JsonObject.empty;
-
-  @override
-  (Translations, ()) translate(() memory, RelayedEvent event) =>
-      (teamsTranslations(event), ());
+  Translations translate(RelayedEvent event) => teamsTranslations(event);
 }
 
 /// What the Teams relay's [recorded] delivery is, in the docking station's

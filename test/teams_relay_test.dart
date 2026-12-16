@@ -7,7 +7,7 @@ import 'package:checked_json/checked_json.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_relay/is_relay.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show encodeRelayedEvent;
+    show RelayedEvent, encodeRelayedDelivery;
 import 'package:is_teams_module/is_teams_module.dart';
 import 'package:test/test.dart';
 
@@ -96,6 +96,7 @@ void main() {
         ),
         keys: keys,
       ),
+      translator: const TeamsEventTranslator(),
       logbook: logbook.socket,
       path: RelayPath.parse('/api/messages')!,
       budget: const Duration(seconds: 2),
@@ -130,13 +131,11 @@ void main() {
     );
   }
 
-  /// What every entry recorded so far holds, as text: its `bytes`, decoded.
-  /// The entry around them is only their time and their base64.
+  /// What every entry recorded so far holds as evidence, as text: all of it
+  /// after the head line, which is the time and the translations.
   String recordedText() => [
     for (final (_, entry) in logbook.recorded)
-      utf8.decode(
-        base64.decode(JsonObject.decode(utf8.decode(entry)).string('bytes')),
-      ),
+      utf8.decode(entry.sublist(entry.indexOf(0x0a) + 1)),
   ].join('\n');
 
   test('records a message as its projection, then 200', () async {
@@ -144,10 +143,14 @@ void main() {
     final (status, body, _) = await post(message());
     expect(status, 200);
     expect(body, isEmpty);
-    final (kind, entry) = encodeRelayedEvent(
-      teamsEventSource,
-      at: now.toUtc(),
+    final event = RelayedEvent(
+      source: teamsEventSource,
+      receivedAt: now,
       bytes: bytes,
+    );
+    final (kind, entry) = encodeRelayedDelivery(
+      event,
+      translations: const TeamsEventTranslator().translate(event),
     );
     final (recordedKind, recordedEntry) = logbook.recorded.single;
     expect(recordedKind, kind.name);
@@ -382,6 +385,7 @@ void main() {
           ),
           keys: noUsableKeys(),
         ),
+        translator: const TeamsEventTranslator(),
         logbook: logbook.socket,
         path: RelayPath.parse('/api/messages')!,
         budget: const Duration(seconds: 2),

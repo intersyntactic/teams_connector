@@ -32,12 +32,10 @@ RelayedEvent recordedBytes(List<int> bytes) => RelayedEvent(
 
 /// What [bytes] translate to, from the translator's start.
 Translation translatedBytes(List<int> bytes) {
-  const translator = TeamsEventTranslator();
-  final (translations, _) = translator.translate(
-    translator.start,
-    recordedBytes(bytes),
-  );
-  return translations.items.single;
+  return const TeamsEventTranslator()
+      .translate(recordedBytes(bytes))
+      .items
+      .single;
 }
 
 /// Each of [activities], translated: the event when there is one, and
@@ -653,10 +651,6 @@ void main() {
   });
 
   group('the translator', () {
-    test('keeps to the translation contract', () {
-      expect(translatorContractBreaks(const TeamsEventTranslator()), isEmpty);
-    });
-
     test('reads every event the same, translated again', () {
       final activities = [
         added(),

@@ -39,6 +39,7 @@ void main() {
           ),
           keys: keys,
         ),
+        translator: const TeamsEventTranslator(),
         logbook: LogbookSocket.parse(socket!)!,
         path: RelayPath.parse('/api/messages')!,
         budget: const Duration(seconds: 12),

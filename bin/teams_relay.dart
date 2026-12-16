@@ -155,6 +155,7 @@ Future<void> main() async {
       ),
       keys: keys,
     ),
+    translator: const TeamsEventTranslator(),
     logbook: logbook,
     path: RelayPath.parse('/api/messages')!,
     // Teams sends again after 15 seconds with no response.

@@ -9,7 +9,8 @@ versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 ## 0.4.0
 
 - Breaking: the translator runs in the relay, at receipt, and remembers
-  nothing. `TeamsEventTranslator` implements is_relayed_event_vocabulary's
+  nothing. The relay records each delivery with its translations
+  (is_relay 0.22's `RelayServer(translator:)`), and reads nothing back. `TeamsEventTranslator` implements is_relayed_event_vocabulary's
   `TranslatesRelayedEvents`; `teamsTranslations` reads one delivery.
   `TeamsEventTranslatorState` is gone. Teams names a quoted person and a
   joining person only by channel id, so a quoted person is an
