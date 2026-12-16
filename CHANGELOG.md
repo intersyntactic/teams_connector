@@ -8,8 +8,27 @@ versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 
 ## 0.4.0
 
-- Breaking: `is_docking_station_api` ^0.28.0 (was ^0.26.0). A docking
-  station on 0.28 starts a new logbook.
+- Breaking: the translator runs in the relay, at receipt, and remembers
+  nothing. `TeamsEventTranslator` implements is_relayed_event_vocabulary's
+  `TranslatesRelayedEvents`; `teamsTranslations` reads one delivery.
+  `TeamsEventTranslatorState` is gone. Teams names a quoted person and a
+  joining person only by channel id, so a quoted person is an
+  `UnknownAuthor` with the name Teams showed, and a join lists only bots
+  (one of people only is `NothingToAdmit`). A projection of another
+  version is `Unreadable`.
+- Breaking: drops `is_docking_station_api` and `is_airlock_api`. The
+  translated events come from `is_relayed_event_vocabulary` ^0.11.0, and
+  the writer from `is_conversation_vocabulary` ^0.12.0.
+- Breaking: the agent's message is a post. `TeamsReplyRequests`
+  implements `WritesPostRequests<PostsUnderWebAddress>`, and every
+  translated event names its `postEndpoint`. `posted()` is replaced by
+  `readingRule` (`teamsPostReadingRule`): every 4xx is a refusal, and a
+  2xx names the message at `$.id`. Its requests keep no body; the grant
+  keeps what the rule reads.
+- Breaking: `teams-reply-drawing` takes `--post-endpoint` in place of
+  `--reply-endpoint`.
+- `is_outcome_vocabulary` ^0.4.0, `is_web_request_vocabulary` ^0.11.0,
+  `is_relay` ^0.22.0.
 - `MessageSaid.byAPerson` says who sent a message, from
   `teamsSaidByAPerson`. A `29:` channel id with an Entra object id is
   `saidByAPerson`; a `28:` id with none is `saidByABot`; anything else

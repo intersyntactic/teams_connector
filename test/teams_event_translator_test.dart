@@ -9,12 +9,9 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         AddressInExternalSystem,
         ConversationKind,
         KnownAuthor,
-        RepliesUnderWebAddress,
+        PostsUnderWebAddress,
         UnknownAuthor;
-import 'package:is_docking_station_api/is_docking_station_api.dart';
-import 'package:is_content_id/is_content_id.dart' show ObjectId;
-import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EventKey, RelayedEvent, encodeRelayedEvent;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_shapes/is_shapes.dart';
 import 'package:is_teams_module/is_teams_module.dart';
 import 'package:test/test.dart';
@@ -22,46 +19,37 @@ import 'package:test/test.dart';
 import '../tool/app_package.dart' show manifest;
 import 'support/fixtures.dart';
 
-/// [activity] as the docking station hands it over: projected and written
-/// as the relay writes it, and read back from its `teams-event` entry.
+/// [activity] as the relay hands it to its translator: projected.
 RelayedEvent recorded(Map<String, Object?> activity) =>
     recordedBytes(projectedBytes(activity));
 
-/// [bytes] as the relay records them, read back from its entry.
-RelayedEvent recordedBytes(List<int> bytes) {
-  final (kind, body) = encodeRelayedEvent(
-    teamsEventSource,
-    at: DateTime.utc(2026, 11, 15, 9, 45, 11),
-    bytes: Uint8List.fromList(bytes),
-  );
-  return RelayedEvent.read(_recordedId(body), kind, body)!;
-}
-
-/// The id the logbook gives a `teams-event` entry holding [body]: the hash
-/// of its whole text, header included.
-ObjectId _recordedId(Uint8List body) => ObjectId.of(
-  Uint8List.fromList([...utf8.encode('teams-event\n-\n'), ...body]),
+/// [bytes] as the relay hands them to its translator.
+RelayedEvent recordedBytes(List<int> bytes) => RelayedEvent(
+  source: teamsEventSource,
+  receivedAt: DateTime.utc(2026, 11, 15, 9, 45, 11),
+  bytes: Uint8List.fromList(bytes),
 );
 
-/// Every one of [activities], folded from the start, as the docking station
-/// folds them: the translated events in order, and the state after the last.
-(TeamsEventTranslatorState, List<TranslatedEvent>) fold(
-  Iterable<Map<String, Object?>> activities,
-) {
+/// What [bytes] translate to, from the translator's start.
+Translation translatedBytes(List<int> bytes) {
   const translator = TeamsEventTranslator();
-  var state = translator.start;
-  final translated = <TranslatedEvent>[];
-  for (final a in activities) {
-    switch (translator.step(state, recorded(a))) {
-      case EventTranslated(state: final next, :final event):
-        state = next;
-        translated.add(event);
-      case final other:
-        fail('not translated: $other');
-    }
-  }
-  return (state, translated);
+  final (translations, _) = translator.translate(
+    translator.start,
+    recordedBytes(bytes),
+  );
+  return translations.items.single;
 }
+
+/// Each of [activities], translated: the event when there is one, and
+/// [NothingToAdmit] otherwise.
+List<Object> translateEach(Iterable<Map<String, Object?>> activities) => [
+  for (final a in activities)
+    switch (translatedBytes(projectedBytes(a))) {
+      Translated(:final event) => event,
+      final NothingToAdmit nothing => nothing,
+      Unreadable() => fail('unreadable: $a'),
+    },
+];
 
 final ada = ActorId.parse(
   'teams:$tenant/ada00000-0000-4000-8000-000000000001',
@@ -155,7 +143,7 @@ void main() {
     test(
       'is MessageSaid, with its UserSaid, in its conversation, under its id',
       () {
-        final (_, [r]) = fold([message()]);
+        final [r] = translateEach([message()]);
         final said = r as MessageSaid;
         expect(
           said.addressInExternalSystem,
@@ -178,7 +166,7 @@ void main() {
             'conversationType': ?conversationType,
             'tenantId': tenant,
           };
-          final (_, [r]) = fold([activity]);
+          final [r] = translateEach([activity]);
           return (r as MessageSaid).conversationKind;
         }
 
@@ -201,7 +189,7 @@ void main() {
           'conversationType': conversationType,
           'tenantId': tenant,
         };
-        final (_, [r]) = fold([activity]);
+        final [r] = translateEach([activity]);
         return (r as MessageSaid).forTheAgent;
       }
 
@@ -235,7 +223,7 @@ void main() {
       // thread by its first post, and a new post's first post is itself.
       const channel = '19:abc@thread.tacv2';
       const thread = '$channel;messageid=1794736789259';
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         {
           ...message(id: '1794736789259', text: '<at>Bot</at> test'),
           'conversation': {
@@ -260,29 +248,30 @@ void main() {
     });
 
     test('in a chat sits inside nothing', () {
-      final (_, [r]) = fold([message()]);
+      final [r] = translateEach([message()]);
       expect((r as MessageSaid).containingAddress, isNull);
     });
 
     test('delivered twice has one key', () {
-      final (_, [a, b]) = fold([message(), message()]);
+      final [a, b] = translateEach([message(), message()]);
       expect((a as MessageSaid).key, (b as MessageSaid).key);
     });
 
-    test('quoting someone heard from names them, from the fold alone', () {
-      final (_, [_, r]) = fold([
+    test('quoting a person names them as Teams showed, even one heard '
+        'from: Teams names a quoted person by channel id alone', () {
+      final [_, r] = translateEach([
         fromBea('act-1'),
         quotingBea(message(id: 'act-2', text: '<at>Bot</at>'), 'act-1'),
       ]);
       // Only an @-mention on a quote says "look at this", with no words.
       expect((r as MessageSaid).node.text, isEmpty);
       final quotes = r.node.quotes!;
-      expect((quotes.author as KnownAuthor).actor, bea);
+      expect((quotes.author as UnknownAuthor).displayName, 'Bea');
       expect(quotes.source.value, 'a:1personal|act-1');
     });
 
     test('quoting with words carries them and the quote', () {
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         quotingBea(message(id: 'act-2', text: 'not quite'), 'act-1'),
       ]);
       expect((r as MessageSaid).node.text, 'not quite');
@@ -290,7 +279,7 @@ void main() {
     });
 
     test('quoting a bot names the bot, which needs nothing learnt first', () {
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         {
           ...quotingBea(message(id: 'act-2', text: 'this one'), 'act-0'),
           'entities': [
@@ -308,7 +297,7 @@ void main() {
     });
 
     test('by another bot is MessageSaid too: a bot is a user', () {
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         {
           ...message(id: 'act-2', text: 'Build 41 failed'),
           'from': {'id': '28:other-bot', 'name': 'CI'},
@@ -320,14 +309,14 @@ void main() {
 
     group('says whether a person said it', () {
       WhetherSaidByAPerson byAPerson(Map<String, Object?> from) {
-        final (_, [r]) = fold([
+        final [r] = translateEach([
           {...message(id: 'act-2'), 'from': from},
         ]);
         return (r as MessageSaid).byAPerson;
       }
 
       test('a 29: id with an Entra object id is a person', () {
-        final (_, [r]) = fold([message()]);
+        final [r] = translateEach([message()]);
         expect(
           (r as MessageSaid).byAPerson,
           WhetherSaidByAPerson.saidByAPerson,
@@ -352,17 +341,14 @@ void main() {
       });
     });
 
-    test('quoting themselves, the first time heard from, names them', () {
-      // Bea's earlier message never reached the bot: no @-mention.
-      final (_, [r]) = fold([quotingBea(fromBea('act-2'), 'act-1')]);
-      expect(
-        ((r as MessageSaid).node.quotes!.author as KnownAuthor).actor,
-        bea,
-      );
+    test('quoting themselves names them as Teams showed', () {
+      final [r] = translateEach([quotingBea(fromBea('act-2'), 'act-1')]);
+      final author = (r as MessageSaid).node.quotes!.author as UnknownAuthor;
+      expect(author.displayName, 'Bea');
     });
 
     test('quoting someone not yet heard from names them as Teams showed', () {
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         quotingBea(message(id: 'act-2', text: '<at>Bot</at>'), 'act-1'),
       ]);
       final author = (r as MessageSaid).node.quotes!.author as UnknownAuthor;
@@ -370,7 +356,7 @@ void main() {
     });
 
     test('by someone Teams names no Entra id for is nothing to admit', () {
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         {
           ...message(),
           'from': {'id': '29:1ada', 'name': 'Ada'},
@@ -380,14 +366,14 @@ void main() {
     });
 
     test('with no words and no quote is nothing to admit', () {
-      final (_, [r]) = fold([message(text: '<at>Bot</at>')]);
+      final [r] = translateEach([message(text: '<at>Bot</at>')]);
       expect(r, isA<NothingToAdmit>());
     });
   });
 
   group('a join', () {
     test('of CAM is ActorsJoinedAddress, by whom it was added', () {
-      final (_, [r]) = fold([added()]);
+      final [r] = translateEach([added()]);
       final joined = r as ActorsJoinedAddress;
       expect(
         joined.addressInExternalSystem,
@@ -402,7 +388,7 @@ void main() {
       // As CAM's addition to a team arrived on 15 Nov: in the team's first
       // channel, whose id is the team's, with no channel of its own named.
       const team = '19:abc@thread.tacv2';
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         {
           ...added(),
           'conversation': {
@@ -428,7 +414,7 @@ void main() {
     test('naming its own conversation as its channel sits inside nothing', () {
       // The installationUpdate beside a team join named it so on 15 Nov.
       const team = '19:abc@thread.tacv2';
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         {
           ...added(),
           'conversation': {
@@ -446,23 +432,36 @@ void main() {
       expect((r as ActorsJoinedAddress).containingAddress, isNull);
     });
 
-    test('names a person heard from, and leaves out one never heard from', () {
-      final (_, [_, r]) = fold([
+    test('lists only bots: Teams names a joining person by channel id '
+        'alone', () {
+      final [_, r] = translateEach([
         fromBea('act-1'),
         added(alsoAdded: ['29:1bea', '29:1cyd']),
       ]);
-      expect((r as ActorsJoinedAddress).joiners, [bot, bea]);
+      expect((r as ActorsJoinedAddress).joiners, [bot]);
+    });
+
+    test('of only people is nothing to admit', () {
+      final [r] = translateEach([
+        {
+          ...added(),
+          'membersAdded': [
+            {'id': '29:1bea'},
+          ],
+        },
+      ]);
+      expect(r, isA<NothingToAdmit>());
     });
 
     test('of no one it can name is nothing to admit', () {
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         {...added(), 'membersAdded': <Object?>[]},
       ]);
       expect(r, isA<NothingToAdmit>());
     });
 
     test("is read once: the installationUpdate sent beside it isn't", () {
-      final (_, [a, b]) = fold([
+      final [a, b] = translateEach([
         added(),
         {...message(id: 'f:e8a5f8fa'), 'type': 'installationUpdate'}
           ..['action'] = 'add'
@@ -475,7 +474,7 @@ void main() {
 
   group('a press on a card', () {
     test('of Approve is ShownMessageJudged for that card: ApprovedVerdict', () {
-      final (_, [r]) = fold([pressed('approve')]);
+      final [r] = translateEach([pressed('approve')]);
       final responded = r as ShownMessageJudged;
       expect(
         responded.addressInExternalSystem,
@@ -488,13 +487,13 @@ void main() {
     });
 
     test('of Not yet is ShownMessageJudged for that card: HeldOffVerdict', () {
-      final (_, [r]) = fold([pressed('notyet')]);
+      final [r] = translateEach([pressed('notyet')]);
       expect((r as ShownMessageJudged).verdict, isA<HeldOffVerdict>());
     });
 
     test('of Close is PersonAskedToCloseTrajectory, naming that reply and '
         'the trajectory its data names', () {
-      final (_, [r]) = fold([closePressed(trajectory: trajectoryHex)]);
+      final [r] = translateEach([closePressed(trajectory: trajectoryHex)]);
       final asked = r as PersonAskedToCloseTrajectory;
       expect(
         asked.addressInExternalSystem,
@@ -521,14 +520,14 @@ void main() {
       ((press['value']! as Map)['action']! as Map)['data'] = close
           .object('data')
           .asUncheckedMap();
-      final (_, [r]) = fold([press]);
+      final [r] = translateEach([press]);
       expect((r as PersonAskedToCloseTrajectory).trajectory, trajectory);
     });
 
     test('of Close passes on any trajectory its data names: the docking '
         'station closes it only while it is open at this address', () {
       final elsewhere = 'd2' * 32;
-      final (_, [r]) = fold([closePressed(trajectory: elsewhere)]);
+      final [r] = translateEach([closePressed(trajectory: elsewhere)]);
       expect(
         (r as PersonAskedToCloseTrajectory).trajectory,
         TrajectoryId.parse(elsewhere),
@@ -538,7 +537,7 @@ void main() {
     // One naming a trajectory not in lower-case hex is refused at the gate.
     test('of Close naming no trajectory is nothing to admit', () {
       for (final press in [closePressed(), pressed('close')]) {
-        final (_, [r]) = fold([press]);
+        final [r] = translateEach([press]);
         expect(r, isA<NothingToAdmit>(), reason: '$press');
       }
     });
@@ -547,7 +546,7 @@ void main() {
     // refuses a command the manifest doesn't declare.
     test('a message action submitted, whatever its data, is nothing to '
         'admit: no message action closes a trajectory', () {
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         messageActionSubmitted(callSettingsCommandId, {
           'model': 'x',
           'trajectory': trajectoryHex,
@@ -557,12 +556,12 @@ void main() {
     });
 
     test('naming no card is nothing to admit', () {
-      final (_, [r]) = fold([pressed('approve')..remove('replyToId')]);
+      final [r] = translateEach([pressed('approve')..remove('replyToId')]);
       expect(r, isA<NothingToAdmit>());
     });
 
     test('by someone Teams names no Entra id for is nothing to admit', () {
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         {
           ...pressed('approve'),
           'from': {'id': '29:1ada', 'name': 'Ada'},
@@ -577,15 +576,15 @@ void main() {
       ((forged['value']! as Map)['action']! as Map)['data'] = {
         'node': 'someone-elses',
       };
-      final (_, [a]) = fold([pressed('approve')]);
-      final (_, [b]) = fold([forged]);
+      final [a] = translateEach([pressed('approve')]);
+      final [b] = translateEach([forged]);
       expect((b as ShownMessageJudged).to, (a as ShownMessageJudged).to);
     });
   });
 
   group('nothing to admit, for now', () {
     test('an edit or a delete, until a shape says what a message became', () {
-      final (_, translated) = fold([
+      final translated = translateEach([
         {...message(text: 'now'), 'type': 'messageUpdate'},
         {...message(), 'type': 'messageDelete'}..remove('text'),
       ]);
@@ -593,7 +592,7 @@ void main() {
     });
 
     test('a press of Edit, which only reopens the choice on a card', () {
-      final (_, [r]) = fold([pressed('edit')]);
+      final [r] = translateEach([pressed('edit')]);
       expect(r, isA<NothingToAdmit>());
     });
 
@@ -606,7 +605,7 @@ void main() {
           'messagePayload': {'id': '1730881000000'},
         },
       };
-      final (_, translated) = fold([
+      final translated = translateEach([
         action('composeExtension/fetchTask'),
         action('composeExtension/submitAction'),
         {...message(), 'type': 'installationUpdate', 'action': 'add'}
@@ -617,104 +616,48 @@ void main() {
   });
 
   group('is unreadable, so the station logs it, for', () {
-    StepTaken<TeamsEventTranslatorState> stepped(List<int> bytes) =>
-        const TeamsEventTranslator().step(
-          TeamsEventTranslator().start,
-          recordedBytes(bytes),
-        );
-
     test('a raw activity, which is not a projection', () {
       expect(
-        stepped(utf8.encode(jsonEncode(fromBea('act-1')))),
-        isA<EventUnreadable<TeamsEventTranslatorState>>(),
+        translatedBytes(utf8.encode(jsonEncode(fromBea('act-1')))),
+        isA<Unreadable>(),
       );
     });
 
     test('bytes that are not JSON', () {
-      expect(
-        stepped(utf8.encode('not json')),
-        isA<EventUnreadable<TeamsEventTranslatorState>>(),
-      );
+      expect(translatedBytes(utf8.encode('not json')), isA<Unreadable>());
     });
 
-    test('a projection of an older version', () {
-      final p = jsonDecode(
-        utf8.decode(projectedBytes(fromBea('act-1'))),
-      ) as Map<String, Object?>; // cast-ok: our own projection's JSON
-      p['projection'] = teamsProjectionVersion - 1;
-      expect(
-        stepped(utf8.encode(jsonEncode(p))),
-        isA<EventUnreadable<TeamsEventTranslatorState>>(),
-      );
-    });
+    for (final (which, offset) in [('an older', -1), ('a newer', 1)]) {
+      test('a projection of $which version', () {
+        final p = jsonDecode(
+          utf8.decode(projectedBytes(fromBea('act-1'))),
+        ) as Map<String, Object?>; // cast-ok: our own projection's JSON
+        p['projection'] = teamsProjectionVersion + offset;
+        expect(translatedBytes(utf8.encode(jsonEncode(p))), isA<Unreadable>());
+      });
+    }
 
     test('a message whose id can\'t name it as a source message', () {
       expect(
-        const TeamsEventTranslator().step(
-          TeamsEventTranslator().start,
-          recorded(fromBea('act|1')),
-        ),
-        isA<EventUnreadable<TeamsEventTranslatorState>>(),
+        translatedBytes(projectedBytes(fromBea('act|1'))),
+        isA<Unreadable>(),
       );
     });
 
     test('a message whose id can\'t make an event key', () {
       expect(
-        const TeamsEventTranslator().step(
-          TeamsEventTranslator().start,
-          recorded(fromBea('a' * 601)),
-        ),
-        isA<EventUnreadable<TeamsEventTranslatorState>>(),
+        translatedBytes(projectedBytes(fromBea('a' * 601))),
+        isA<Unreadable>(),
       );
     });
   });
 
-  test('a projection of a newer version is for a newer translator', () {
-    final p = jsonDecode(
-      utf8.decode(projectedBytes(fromBea('act-1'))),
-    ) as Map<String, Object?>; // cast-ok: our own projection's JSON
-    p['projection'] = teamsProjectionVersion + 1;
-    final step = const TeamsEventTranslator().step(
-      TeamsEventTranslator().start,
-      recordedBytes(utf8.encode(jsonEncode(p))),
-    );
-    expect(
-      step,
-      isA<TranslatorBehindRelay<TeamsEventTranslatorState>>()
-          .having((s) => s.readsVersion, 'readsVersion', teamsProjectionVersion)
-          .having(
-            (s) => s.eventVersion,
-            'eventVersion',
-            teamsProjectionVersion + 1,
-          ),
-    );
-  });
-
-  group('the state', () {
-    test('given to a step is never changed by it', () {
-      const translator = TeamsEventTranslator();
-      final before = translator.start;
-      translator.step(before, recorded(fromBea('act-1')));
-      expect(before.entraIdOf(TeamsUserId.parse('29:1bea')!), isNull);
+  group('the translator', () {
+    test('keeps to the translation contract', () {
+      expect(translatorContractBreaks(const TeamsEventTranslator()), isEmpty);
     });
 
-    test('is the same one back when the event teaches nothing new', () {
-      final (state, _) = fold([fromBea('act-1')]);
-      final step = const TeamsEventTranslator().step(
-        state,
-        recorded(fromBea('act-2')),
-      );
-      expect(
-        step,
-        isA<EventTranslated<TeamsEventTranslatorState>>().having(
-          (s) => s.state,
-          'state',
-          same(state),
-        ),
-      );
-    });
-
-    test('folded again from the start reads every event the same', () {
+    test('reads every event the same, translated again', () {
       final activities = [
         added(),
         fromBea('act-1'),
@@ -722,27 +665,24 @@ void main() {
         pressed('notyet'),
         closePressed(trajectory: trajectoryHex),
       ];
-      String described(TranslatedEvent r) => switch (r) {
+      String described(Object r) => switch (r) {
         MessageSaid() => 'said ${r.key} ${r.from} ${r.node.quotes?.author}',
         ActorsJoinedAddress() => 'joined ${r.key} ${r.joiners}',
-        MessageChanged() => 'changed ${r.key}',
         ShownMessageJudged() => 'responded ${r.key} ${r.to} ${r.verdict}',
         PersonAskedToCloseTrajectory() =>
           'asked to close ${r.key} ${r.from} ${r.message}',
-        PersonChoseCallSettings() =>
-          'chose call settings ${r.key} ${r.from} ${r.on}',
-        NothingToAdmit() => 'nothing',
+        _ => '$r',
       };
       expect(
-        fold(activities).$2.map(described),
-        fold(activities).$2.map(described),
+        translateEach(activities).map(described),
+        translateEach(activities).map(described),
       );
     });
   });
 
-  group('replyEndpoint', () {
+  group('postEndpoint', () {
     test('is the conversation at its service URL, for every event', () {
-      final (_, translated) = fold([
+      final translated = translateEach([
         added(),
         fromBea('act-1'),
         pressed('approve'),
@@ -751,15 +691,15 @@ void main() {
       final chat = teamsReplyEndpoint(Uri.parse(serviceUrl), 'a:1personal');
       expect(chat, isNotNull);
       expect(
-        translated.map((r) => (r as AddressedEvent).replyEndpoint),
-        everyElement(RepliesUnderWebAddress(chat!)),
+        translated.map((r) => (r as AddressedEvent).postEndpoint),
+        everyElement(PostsUnderWebAddress(chat!)),
       );
     });
 
     test('in a channel thread is the thread, so a reply lands in it', () {
       const channel = '19:abc@thread.tacv2';
       const thread = '$channel;messageid=1794736789259';
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         {
           ...message(id: '1794736789259', text: '<at>Bot</at> test'),
           'conversation': {
@@ -775,8 +715,8 @@ void main() {
         },
       ]);
       expect(
-        (r as MessageSaid).replyEndpoint,
-        RepliesUnderWebAddress(
+        (r as MessageSaid).postEndpoint,
+        PostsUnderWebAddress(
           teamsReplyEndpoint(Uri.parse(serviceUrl), thread)!,
         ),
       );
@@ -784,14 +724,12 @@ void main() {
 
     test('follows the service URL Teams sent, region and all', () {
       const au = 'https://smba.trafficmanager.net/au/';
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         {...fromBea('act-1'), 'serviceUrl': au},
       ]);
       expect(
-        (r as MessageSaid).replyEndpoint,
-        RepliesUnderWebAddress(
-          teamsReplyEndpoint(Uri.parse(au), 'a:1personal')!,
-        ),
+        (r as MessageSaid).postEndpoint,
+        PostsUnderWebAddress(teamsReplyEndpoint(Uri.parse(au), 'a:1personal')!),
       );
     });
   });
@@ -801,7 +739,7 @@ void main() {
     final otherBot = ActorId.parse('teams:$tenant/bot:$otherAppId')!;
 
     test('is the bot each translated event was sent to', () {
-      final (_, translated) = fold([
+      final translated = translateEach([
         added(),
         fromBea('act-1'),
         pressed('approve'),
@@ -816,7 +754,7 @@ void main() {
     });
 
     test('follows the recipient, so each pooled bot is named', () {
-      final (_, [r]) = fold([
+      final [r] = translateEach([
         {
           ...fromBea('act-1'),
           'recipient': {'id': '28:$otherAppId', 'name': 'Other'},
@@ -827,7 +765,7 @@ void main() {
 
     test('is written and read back as the docking station and its readers '
         'do', () {
-      final (_, translated) = fold([
+      final translated = translateEach([
         added(),
         fromBea('act-1'),
         pressed('approve'),

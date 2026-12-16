@@ -1,10 +1,9 @@
 import 'package:is_annotation_shapes/is_annotation_shapes.dart'
     show ApprovedVerdict, HeldOffVerdict, VerdictOnShownMessage;
+import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, ConversationKind, RepliesUnderWebAddress;
-import 'package:is_docking_station_api/is_docking_station_api.dart';
-import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show EventKey, RelayedEvent, RelayedEventSource;
+    show AddressInExternalSystem, ConversationKind, PostsUnderWebAddress;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 
 import 'teams_event.dart';
 import 'teams_gate.dart';
@@ -55,93 +54,88 @@ final teamsEventSource = RelayedEventSource.parse('teams')!;
 /// `conversationUpdate:<id>` for a join, and `invoke:<id>` for a press. Teams
 /// sends a redelivery with the same activity id, so the two events it makes
 /// share a key; two activities have two.
-final class TeamsEventTranslator
-    implements TranslatesRelayedEvents<TeamsEventTranslatorState> {
+final class TeamsEventTranslator implements TranslatesRelayedEvents<(), ()> {
   const TeamsEventTranslator();
 
   @override
   RelayedEventSource get source => teamsEventSource;
 
+  // It remembers nothing: what a delivery means is read from that delivery.
   @override
-  TeamsEventTranslatorState get start => TeamsEventTranslatorState.empty;
+  () get start => ();
 
   @override
-  StepTaken<TeamsEventTranslatorState> step(
-    TeamsEventTranslatorState state,
-    RelayedEvent recorded,
-  ) {
-    final TeamsEvent event;
-    try {
-      event = teamsRecordedEvent(recorded.bytes);
-    } on FormatException {
-      // A newer projection is for a newer translator; anything else is a
-      // body no version of this one reads.
-      return switch (teamsRecordedProjectionVersion(recorded.bytes)) {
-        final version? =>
-          TranslatorBehindRelay.of(
-                readsVersion: teamsProjectionVersion,
-                eventVersion: version,
-              ) ??
-              const EventUnreadable(),
-        null => const EventUnreadable(),
-      };
-    }
-    // Learnt first, so a person quoting themselves is named even when this
-    // is the first the logbook has heard from them.
-    final next = state.learnt(event);
-    return switch (_read(event, next)) {
-      final translated? => EventTranslated(next, translated),
-      null => const EventUnreadable(),
-    };
+  () get nothingLearnt => ();
+
+  @override
+  () remember(() memory, () learnt) => ();
+
+  @override
+  ()? learntFromJson(JsonObject json) => json.isEmpty ? () : null;
+
+  @override
+  JsonObject learntToJson(() learnt) => JsonObject.empty;
+
+  @override
+  (Translations, ()) translate(() memory, RelayedEvent event) =>
+      (teamsTranslations(event), ());
+}
+
+/// What the Teams relay's [recorded] delivery is, in the docking station's
+/// terms. A body this version doesn't read is [Unreadable].
+Translations teamsTranslations(RelayedEvent recorded) {
+  final TeamsEvent event;
+  try {
+    event = teamsRecordedEvent(recorded.bytes);
+  } on FormatException {
+    return Translations.one(const Unreadable());
   }
+  return Translations.one(_read(event) ?? const Unreadable());
+}
 
-  /// What [event] is, [NothingToAdmit] where there is nothing to admit by
-  /// design, or null where a part it needs (its address, key or card) can't
-  /// be read.
-  static TranslatedEvent? _read(
-    TeamsEvent event,
-    TeamsEventTranslatorState state,
-  ) {
-    final address = AddressInExternalSystem.parse(
-      'teams:${event.conversation}',
-    );
-    if (address == null) return null;
-    // A thread sits inside its channel. A team-wide event arrives in the
-    // team's first channel itself, which sits inside nothing.
-    final containingAddress = switch (event.channel) {
-      final c? when c != event.conversation => AddressInExternalSystem.parse(
-        'teams:$c',
-      ),
-      _ => null,
-    };
-    // The gate held the token's audience to the activity's recipient, so
-    // this is the bot Teams verified it was sent to.
-    final addressedTo = teamsBotActor(event.tenant, event.bot);
-    // The gate held serviceUrl to the token's `serviceurl` claim, so the
-    // origin is the one Microsoft signed for; the path is the conversation.
-    // Teams' Bot Connector takes a reply under a web address that names
-    // the conversation.
-    final replyEndpoint = switch (teamsReplyEndpoint(
-      event.serviceUrl,
-      event.conversation,
-    )) {
-      final prefix? => RepliesUnderWebAddress(prefix),
-      null => null,
-    };
-    switch (event) {
-      case TeamsMessage():
-        final key = EventKey.parse('message:${event.id}');
-        // A message it can't refer to is one it can't read. Past that,
-        // teamsSaid is null for a sender with no Entra id (a person the
-        // trajectory can't name) or no words and no quote: nothing to admit.
-        if (key == null || event.ref == null) return null;
-        final node = teamsSaid(event, entraOf: state.entraIdOf);
-        if (node == null) return const NothingToAdmit();
-        return MessageSaid(
+/// What [event] is, [NothingToAdmit] where there is nothing to admit by
+/// design, or null where a part it needs (its address, key or card) can't
+/// be read.
+Translation? _read(TeamsEvent event) {
+  final address = AddressInExternalSystem.parse('teams:${event.conversation}');
+  if (address == null) return null;
+  // A thread sits inside its channel. A team-wide event arrives in the
+  // team's first channel itself, which sits inside nothing.
+  final containingAddress = switch (event.channel) {
+    final c? when c != event.conversation => AddressInExternalSystem.parse(
+      'teams:$c',
+    ),
+    _ => null,
+  };
+  // The gate held the token's audience to the activity's recipient, so
+  // this is the bot Teams verified it was sent to.
+  final addressedTo = teamsBotActor(event.tenant, event.bot);
+  // The gate held serviceUrl to the token's `serviceurl` claim, so the
+  // origin is the one Microsoft signed for; the path is the conversation.
+  // Teams' Bot Connector takes a post under a web address that names
+  // the conversation.
+  final postEndpoint = switch (teamsReplyEndpoint(
+    event.serviceUrl,
+    event.conversation,
+  )) {
+    final prefix? => PostsUnderWebAddress(prefix),
+    null => null,
+  };
+  switch (event) {
+    case TeamsMessage():
+      final key = EventKey.parse('message:${event.id}');
+      // A message it can't refer to is one it can't read. Past that,
+      // teamsSaid is null for a sender with no Entra id (a person the
+      // trajectory can't name) or no words and no quote: nothing to admit.
+      if (key == null || event.ref == null) return null;
+      final node = teamsSaid(event);
+      if (node == null) return const NothingToAdmit();
+      return Translated(
+        MessageSaid(
           addressInExternalSystem: address,
           containingAddress: containingAddress,
           addressedTo: addressedTo,
-          replyEndpoint: replyEndpoint,
+          postEndpoint: postEndpoint,
           conversationKind: teamsConversationKind(event.conversationType),
           // The app asks for no permission to read every message, so Teams
           // delivers a bot only its one-to-one chats and what @mentions it.
@@ -149,72 +143,72 @@ final class TeamsEventTranslator
           byAPerson: teamsSaidByAPerson(event),
           key: key,
           node: node,
-        );
-      case TeamsConversationUpdate():
-        final key = EventKey.parse('conversationUpdate:${event.id}');
-        if (key == null) return null;
-        // A join of nobody this translator can name is nothing to admit.
-        return ActorsJoinedAddress.of(
+        ),
+      );
+    case TeamsConversationUpdate():
+      final key = EventKey.parse('conversationUpdate:${event.id}');
+      if (key == null) return null;
+      // Teams names a joiner only by channel id, so only a bot can be
+      // named; a join of no bot is nothing to admit.
+      return switch (ActorsJoinedAddress.of(
+        addressInExternalSystem: address,
+        containingAddress: containingAddress,
+        addressedTo: addressedTo,
+        postEndpoint: postEndpoint,
+        from: event.actor,
+        key: key,
+        joiners: [
+          for (final user in event.added) ?teamsActor(event.tenant, user: user),
+        ],
+      )) {
+        final joined? => Translated(joined),
+        null => const NothingToAdmit(),
+      };
+    case TeamsCardAction(:final card?, :final actor?):
+      final key = EventKey.parse('invoke:${event.id}');
+      final to = TeamsMessageRef.of(event.conversation, card)?.source;
+      if (key == null || to == null) return null;
+      ShownMessageJudged judged(VerdictOnShownMessage verdict) =>
+          ShownMessageJudged(
+            addressInExternalSystem: address,
+            containingAddress: containingAddress,
+            addressedTo: addressedTo,
+            postEndpoint: postEndpoint,
+            from: actor,
+            key: key,
+            to: to,
+            verdict: verdict,
+          );
+      return switch (event.verb) {
+        CardActionVerb.approve => Translated(judged(const ApprovedVerdict())),
+        CardActionVerb.notYet => Translated(judged(const HeldOffVerdict())),
+        // A Close names the trajectory its reply was in; one that names
+        // none closes nothing.
+        CardActionVerb.close => switch (event.trajectory) {
+          final trajectory? => Translated(
+            PersonAskedToCloseTrajectory(
               addressInExternalSystem: address,
               containingAddress: containingAddress,
               addressedTo: addressedTo,
-              replyEndpoint: replyEndpoint,
-              from: event.actor,
-              key: key,
-              joiners: [
-                for (final user in event.added)
-                  ?teamsActor(
-                    event.tenant,
-                    user: user,
-                    entra: state.entraIdOf(user),
-                  ),
-              ],
-            ) ??
-            const NothingToAdmit();
-      case TeamsCardAction(:final card?, :final actor?):
-        final key = EventKey.parse('invoke:${event.id}');
-        final to = TeamsMessageRef.of(event.conversation, card)?.source;
-        if (key == null || to == null) return null;
-        ShownMessageJudged judged(VerdictOnShownMessage verdict) =>
-            ShownMessageJudged(
-              addressInExternalSystem: address,
-              containingAddress: containingAddress,
-              addressedTo: addressedTo,
-              replyEndpoint: replyEndpoint,
-              from: actor,
-              key: key,
-              to: to,
-              verdict: verdict,
-            );
-        return switch (event.verb) {
-          CardActionVerb.approve => judged(const ApprovedVerdict()),
-          CardActionVerb.notYet => judged(const HeldOffVerdict()),
-          // A Close names the trajectory its reply was in; one that names
-          // none closes nothing.
-          CardActionVerb.close => switch (event.trajectory) {
-            final trajectory? => PersonAskedToCloseTrajectory(
-              addressInExternalSystem: address,
-              containingAddress: containingAddress,
-              addressedTo: addressedTo,
-              replyEndpoint: replyEndpoint,
+              postEndpoint: postEndpoint,
               from: actor,
               key: key,
               message: to,
               trajectory: trajectory,
             ),
-            null => const NothingToAdmit(),
-          },
-          // Edit only reopens the choice on a card.
-          CardActionVerb.edit || null => const NothingToAdmit(),
-        };
-      case TeamsCardAction() ||
-          TeamsMessageUpdate() ||
-          TeamsMessageDelete() ||
-          TeamsMessageActionOpen() ||
-          TeamsMessageActionSubmit() ||
-          TeamsInstallationUpdate():
-        return const NothingToAdmit();
-    }
+          ),
+          null => const NothingToAdmit(),
+        },
+        // Edit only reopens the choice on a card.
+        CardActionVerb.edit || null => const NothingToAdmit(),
+      };
+    case TeamsCardAction() ||
+        TeamsMessageUpdate() ||
+        TeamsMessageDelete() ||
+        TeamsMessageActionOpen() ||
+        TeamsMessageActionSubmit() ||
+        TeamsInstallationUpdate():
+      return const NothingToAdmit();
   }
 }
 
@@ -230,38 +224,6 @@ ConversationKind teamsConversationKind(String? conversationType) =>
       'groupChat' => ConversationKind.groupChat,
       _ => ConversationKind.notKnown,
     };
-
-/// What the Teams translator carries from one event to the next: which Entra
-/// user each Teams channel id belongs to, as far as the logbook says. A
-/// quote names its author only by channel id, and so does a join, so
-/// either is named only if that person has been heard from.
-///
-/// Never changed: [learnt] gives a new one when there is something new,
-/// and this one otherwise, which is almost always.
-final class TeamsEventTranslatorState {
-  const TeamsEventTranslatorState._(this._entraIds);
-
-  /// Before any event.
-  static const empty = TeamsEventTranslatorState._({});
-
-  final Map<TeamsUserId, EntraObjectId> _entraIds;
-
-  /// The Entra object id of the person Teams calls [user], or null when
-  /// they haven't been heard from.
-  EntraObjectId? entraIdOf(TeamsUserId user) => _entraIds[user];
-
-  /// This, with who sent [event], when Teams named both their channel id
-  /// and their Entra object id.
-  TeamsEventTranslatorState learnt(TeamsEvent event) {
-    if ((event.from, event.fromAadObjectId) case (final from?, final entra?)
-        when _entraIds[from] != entra) {
-      return TeamsEventTranslatorState._(
-        Map.unmodifiable({..._entraIds, from: entra}),
-      );
-    }
-    return this;
-  }
-}
 
 /// Whether a person or a bot sent [event], from the two patterns seen in
 /// what the relay records: a person's channel id `29:…` with an Entra

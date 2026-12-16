@@ -8,7 +8,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart';
 import 'package:test/test.dart';
 
 final trajectory = TrajectoryId.parse('a1' * 32)!;
-final to = RepliesUnderWebAddress(
+final to = PostsUnderWebAddress(
   teamsReplyEndpoint(
     Uri.parse('https://smba.trafficmanager.net/amer/'),
     '19:c1@thread.v2',
@@ -16,15 +16,15 @@ final to = RepliesUnderWebAddress(
 );
 const writer = TeamsReplyRequests();
 
-ReplyContent content(String text, {String? footer}) => ReplyContent(
-  text: ReplyText.parse(text)!,
-  footer: footer == null ? null : ReplyText.parse(footer),
+PostContent content(String text, {String? footer}) => PostContent(
+  text: PostText.parse(text)!,
+  footer: footer == null ? null : PostText.parse(footer),
 );
 
 void main() {
   group('draw', () {
     test('posts each part, in order, under the endpoint, with no sign-in, '
-        'keeping the body for its id', () {
+        'keeping no body: the grant keeps what readingRule reads', () {
       final text = [for (var i = 0; i < 4; i++) 'p$i ${'x' * 20000}']
           .join('\n\n');
       const footer = 'turn 3 · context 152k of 200k (76%)';
@@ -45,7 +45,7 @@ void main() {
         final r = requests[i];
         expect(r.method, Method.post);
         expect(r.signIn, isNull);
-        expect(r.keep, BodyToKeep.text);
+        expect(r.keep, BodyToKeep.none);
         expect('${r.origin}', 'https://smba.trafficmanager.net');
         expect(
           '${r.path}',
@@ -91,48 +91,37 @@ void main() {
     });
   });
 
-  group('posted', () {
+  group('readingRule', () {
+    Outcome<List<CreatedId>> read(WebResponse response) =>
+        writer.readingRule.outcomeOf([Ran(response)]);
+
     test('is Ran with the id the Bot Connector answered', () {
-      final outcome = writer.posted(
+      final outcome = read(
         succeeded(201, const TextBody('{"id":"1794969959813"}')),
       );
-      expect(outcome, isA<Ran<ServerAssignedMessageId>>());
+      expect(outcome, isA<Ran<List<CreatedId>>>());
       expect(
-        (outcome as Ran<ServerAssignedMessageId>).output.value,
-        '1794969959813',
+        [for (final id in (outcome as Ran<List<CreatedId>>).output) id.value],
+        ['1794969959813'],
       );
     });
 
-    test('is NothingRan for a 4xx, saying why', () {
-      final outcome = writer.posted(failed(403, 'BotNotInConversation'));
-      expect(outcome, isA<NothingRan>());
-      expect((outcome as NothingRan).why, contains('403'));
-      expect(outcome.why, contains('BotNotInConversation'));
+    test('is NothingRan for any 4xx, a 429 included', () {
+      for (final code in [400, 403, 404, 429, 499]) {
+        expect(read(failed(code)), isA<NothingRan>(), reason: '$code');
+      }
     });
 
-    test('is NothingRan for a 429: throttled before anything posted, as '
-        'slack_module reads it', () {
-      final outcome = writer.posted(failed(429));
-      expect(outcome, isA<NothingRan>());
-      expect((outcome as NothingRan).why, contains('429'));
-    });
-
-    test('is StoppedPartway with nothing done when it cannot be told', () {
+    test('is StoppedPartway when it cannot be told', () {
       for (final response in <WebResponse>[
         failed(502),
         redirectNotFollowed(302),
         succeeded(200),
         succeeded(200, const TextBody('not json')),
         succeeded(200, const TextBody('{"id":""}')),
-        succeeded(200, const TextBody('{"id":7}')),
         succeeded(200, const TextBody('{}')),
       ]) {
-        final outcome = writer.posted(response);
-        expect(outcome, isA<StoppedPartway<ServerAssignedMessageId>>());
-        expect(
-          (outcome as StoppedPartway<ServerAssignedMessageId>).done,
-          isNull,
-        );
+        expect(read(response), isA<StoppedPartway<List<CreatedId>>>());
       }
     });
   });

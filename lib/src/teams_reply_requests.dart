@@ -4,31 +4,22 @@ library;
 
 import 'dart:convert';
 
-import 'package:checked_json/checked_json.dart' show JsonObject;
-import 'package:is_airlock_api/is_airlock_api.dart' show WritesReplyRequests;
-import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart'
-    show NothingRan, Outcome, Ran, StoppedPartway;
-import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show
-        BodyNotKept,
-        BodyToKeep,
-        BytesBody,
-        ChangingMethod,
-        ContentType,
-        NoBody,
-        ProposedRequest,
-        RedirectNotFollowedResponse,
-        RequestBody,
-        ResponseStatus,
-        SuccessfulResponse,
-        TextBody,
-        UnsuccessfulResponse,
-        WebResponse;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show RepliesUnderWebAddress, ReplyContent, ServerAssignedMessageId;
+    show PostContent, PostsUnderWebAddress, WritesPostRequests;
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show WebPath;
+import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
+    show
+        ChangingMethod,
+        ContentType,
+        CreationReadingRule,
+        JsonFieldName,
+        JsonKey,
+        JsonPath,
+        ProposedRequest,
+        RefusingStatus,
+        RequestBody;
 
 import 'teams_reply.dart';
 
@@ -37,14 +28,14 @@ import 'teams_reply.dart';
 /// Bot Connector as `POST {prefix}activities`, where the prefix is the
 /// conversation's as the logbook recorded it. Pure: no sign-in, no I/O.
 final class TeamsReplyRequests
-    implements WritesReplyRequests<RepliesUnderWebAddress> {
+    implements WritesPostRequests<PostsUnderWebAddress> {
   const TeamsReplyRequests();
 
   @override
   List<ProposedRequest> draw(
-    RepliesUnderWebAddress to,
+    PostsUnderWebAddress to,
     TrajectoryId trajectory,
-    ReplyContent content,
+    PostContent content,
   ) {
     final path = WebPath.parse('${to.prefix.pathPrefix.value}activities');
     if (path == null || !to.admitsAddress(to.prefix.origin, path)) {
@@ -62,48 +53,20 @@ final class TeamsReplyRequests
           method: ChangingMethod.post,
           path: path,
           body: RequestBody(jsonEncode(activity), ContentType.json),
-          // The Bot Connector answers `{"id": "<the message's id>"}`.
-          keep: BodyToKeep.text,
         ),
     ];
   }
 
+  /// Every 4xx is Teams refusing the message, and a 2xx names the message
+  /// it created as `{"id": "<the message's id>"}`.
   @override
-  Outcome<ServerAssignedMessageId> posted(WebResponse response) =>
-      switch (response) {
-        UnsuccessfulResponse(:final status, :final refusedBecause)
-            when status.code >= 400 && status.code < 500 =>
-          NothingRan(
-            'Teams refused the message, HTTP $status'
-            '${refusedBecause == null ? '' : ': $refusedBecause'}',
-          ),
-        UnsuccessfulResponse(:final status) => _mayHavePosted(status),
-        RedirectNotFollowedResponse(:final status) => _mayHavePosted(status),
-        SuccessfulResponse(:final body) => switch (switch (body) {
-          TextBody(:final text) => _idIn(text),
-          NoBody() || BytesBody() || BodyNotKept() => null,
-        }) {
-          final id? => Ran(id),
-          null => const StoppedPartway(
-            why: 'Teams answered 2xx with no message id; it may have posted',
-            done: null,
-          ),
-        },
-      };
+  CreationReadingRule get readingRule => teamsPostReadingRule;
 }
 
-/// An answer to a post that says neither that it posted nor that it didn't.
-StoppedPartway<ServerAssignedMessageId> _mayHavePosted(ResponseStatus status) =>
-    StoppedPartway(
-      why: 'Teams answered HTTP $status; the message may have posted',
-      done: null,
-    );
-
-/// The `id` of the Bot Connector's `{"id": ...}` answer, or null.
-ServerAssignedMessageId? _idIn(String body) {
-  try {
-    return ServerAssignedMessageId.parse(JsonObject.decode(body).string('id'));
-  } on FormatException {
-    return null;
-  }
-}
+/// How the Bot Connector answers a post: [TeamsReplyRequests.readingRule].
+final teamsPostReadingRule = CreationReadingRule.of(
+  refusingStatuses: [
+    for (var code = 400; code < 500; code++) RefusingStatus.parse(code)!,
+  ],
+  createdAt: JsonPath([JsonKey(JsonFieldName.parse('id')!)]),
+)!;

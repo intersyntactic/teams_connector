@@ -14,7 +14,7 @@ const origin = 'https://smba.trafficmanager.net';
 const prefix = '/amer/v3/conversations/a%3A1personal/';
 final trajectoryHex = 'a1' * 32;
 final endpointArgs = [
-  '--reply-endpoint',
+  '--post-endpoint',
   '{"origin":"$origin","pathPrefix":"$prefix"}',
   '--sign-in',
   'cam-teams',
@@ -43,9 +43,9 @@ Future<(int, List<ProposedRequest>, String)> run(
     printed.isEmpty
         ? <ProposedRequest>[]
         : [
-            for (final r in jsonDecode(printed) as List)
+            for (final r in JsonValue.decode(printed).asList())
               decodeProposedRequest(r),
-          ], // cast-ok: our own output
+          ],
     '$err',
   );
 }
@@ -189,25 +189,25 @@ void main() {
       [...endpointArgs, '--colour', 'red'],
       [...endpointArgs, '--turn'],
       [...endpointArgs, '--sign-in', 'twice'],
-      ['--reply-endpoint', endpointArgs[1]],
+      ['--post-endpoint', endpointArgs[1]],
       ['--sign-in', 'cam-teams'],
       ['--origin', origin, '--path-prefix', prefix, '--sign-in', 'x'],
       [
-        '--reply-endpoint',
+        '--post-endpoint',
         '{"origin":"$origin","pathPrefix":"/no/slash"}',
         '--sign-in',
         'x',
       ],
       [
-        '--reply-endpoint',
+        '--post-endpoint',
         '{"origin":"not a url","pathPrefix":"$prefix"}',
         '--sign-in',
         'x',
       ],
-      ['--reply-endpoint', 'not json', '--sign-in', 'x'],
+      ['--post-endpoint', 'not json', '--sign-in', 'x'],
       // A key named twice would otherwise keep whichever came last.
       [
-        '--reply-endpoint',
+        '--post-endpoint',
         '{"origin":"$origin","origin":"https://elsewhere.example",'
             '"pathPrefix":"$prefix"}',
         '--sign-in',

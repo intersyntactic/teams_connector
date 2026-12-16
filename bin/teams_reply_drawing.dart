@@ -3,7 +3,7 @@
 /// and proposes nothing itself.
 ///
 ///     teams-reply-drawing \
-///         --reply-endpoint '{"origin":"https://smba.trafficmanager.net",
+///         --post-endpoint '{"origin":"https://smba.trafficmanager.net",
 ///                     "pathPrefix":"/amer/v3/conversations/<id>/"}' \
 ///         --sign-in cam-teams --trajectory <64 hex> \
 ///         [--turn 2 --step 6] [--context-tokens 152000] \
@@ -15,7 +15,7 @@
 /// The requests are [TeamsReplyRequests]' with the sign-in set, as the
 /// airlock will set it once it sends replies itself; until then this
 /// program is how a Teams reply goes out.
-/// The reply endpoint is the AddressPrefix the logbook recorded
+/// The post endpoint is the AddressPrefix the logbook recorded
 /// it for the conversation, passed as it is; nothing here works it out
 /// again or reaches the network. The footer says the turn, the step and how
 /// full the model's context is, each when given: `--turn` and `--step`
@@ -36,7 +36,7 @@ import 'dart:io';
 
 import 'package:checked_json/checked_json.dart' show JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show RepliesUnderWebAddress, ReplyContent, ReplyText;
+    show PostContent, PostText, PostsUnderWebAddress;
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
 import 'package:is_teams_module/is_teams_module.dart';
@@ -46,7 +46,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show BodyToKeep, ProposedRequest, encodeProposedRequest;
 
 const usage =
-    'usage: teams-reply-drawing --reply-endpoint JSON --sign-in NAME '
+    'usage: teams-reply-drawing --post-endpoint JSON --sign-in NAME '
     '--trajectory HEX [--turn N --step N] [--context-tokens N] '
     '[--context-window N] < text';
 
@@ -62,7 +62,7 @@ Future<int> run(
 }) async {
   final options = <String, String>{};
   const known = {
-    '--reply-endpoint',
+    '--post-endpoint',
     '--sign-in',
     '--trajectory',
     '--turn',
@@ -84,13 +84,13 @@ Future<int> run(
     }
     options[args[i]] = args[i + 1];
   }
-  final AddressPrefix replyEndpoint;
+  final AddressPrefix postEndpoint;
   try {
-    replyEndpoint = decodeAddressPrefix(
-      JsonValue.decode(options['--reply-endpoint'] ?? ''),
+    postEndpoint = decodeAddressPrefix(
+      JsonValue.decode(options['--post-endpoint'] ?? ''),
     );
   } on FormatException catch (e) {
-    err.writeln('teams-reply-drawing: --reply-endpoint: ${e.message}\n$usage');
+    err.writeln('teams-reply-drawing: --post-endpoint: ${e.message}\n$usage');
     return 64;
   }
   final signIn = SignIn.parse(options['--sign-in'] ?? '');
@@ -137,7 +137,7 @@ Future<int> run(
     err.writeln('teams-reply-drawing: stdin is not UTF-8');
     return 65;
   }
-  final replyText = ReplyText.parse(text);
+  final replyText = PostText.parse(text);
   if (replyText == null) {
     err.writeln('teams-reply-drawing: nothing to say on stdin');
     return 65;
@@ -151,11 +151,11 @@ Future<int> run(
 
   final requests = [
     for (final r in const TeamsReplyRequests().draw(
-      RepliesUnderWebAddress(replyEndpoint),
+      PostsUnderWebAddress(postEndpoint),
       trajectory,
-      ReplyContent(
+      PostContent(
         text: replyText,
-        footer: footer == null ? null : ReplyText.parse(footer),
+        footer: footer == null ? null : PostText.parse(footer),
       ),
     ))
       // As this program has always printed them: signed, keeping no body.
