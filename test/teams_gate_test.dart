@@ -652,6 +652,24 @@ void main() {
       refused(_gate(none), TeamsRefusal.tenantNotAllowed);
     });
 
+    test('a text holding bytes that are not UTF-8 is taken, each bad '
+        'sequence as U+FFFD', () {
+      final good = utf8.encode(jsonEncode(message(text: 'aXb')));
+      final x = good.indexOf(0x58); // the X
+      // A lone surrogate, U+D800, as raw bytes: never valid UTF-8.
+      final body = [
+        ...good.sublist(0, x),
+        0xED,
+        0xA0,
+        0x80,
+        ...good.sublist(x + 1),
+      ];
+      final text = (_event(_gate(message(), body: body)) as TeamsMessage).text!;
+      expect(text, startsWith('a\uFFFD'));
+      expect(text, endsWith('\uFFFDb'));
+      expect(text.replaceAll('\uFFFD', ''), 'ab');
+    });
+
     test('a body that is not a JSON object', () {
       refused(
         _gate(message(), body: utf8.encode('[1]')),
