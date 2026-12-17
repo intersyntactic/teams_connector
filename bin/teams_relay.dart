@@ -46,7 +46,7 @@ import 'dart:io';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:is_relay/is_relay.dart';
-import 'package:is_teams_module/is_teams_module.dart';
+import 'package:is_teams_conversation_connector/is_teams_conversation_connector.dart';
 
 Future<void> main() async {
   final env = Platform.environment;

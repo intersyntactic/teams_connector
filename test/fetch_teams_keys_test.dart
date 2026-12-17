@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:checked_json/checked_json.dart';
-import 'package:is_teams_module/is_teams_module.dart';
-import 'package:is_teams_module/src/fetch_teams_keys.dart';
+import 'package:is_teams_conversation_connector/is_teams_conversation_connector.dart';
+import 'package:is_teams_conversation_connector/src/fetch_teams_keys.dart';
 import 'package:test/test.dart';
 
 import 'support/fixtures.dart';

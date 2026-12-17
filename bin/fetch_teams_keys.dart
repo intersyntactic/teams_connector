@@ -19,7 +19,7 @@ library;
 
 import 'dart:io';
 
-import 'package:is_teams_module/src/fetch_teams_keys.dart';
+import 'package:is_teams_conversation_connector/src/fetch_teams_keys.dart';
 
 Future<void> main(List<String> args) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);

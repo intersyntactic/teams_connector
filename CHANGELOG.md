@@ -1,5 +1,9 @@
 # Changelog
 
+From 0.4.0 the package is `is_teams_conversation_connector`, tagged
+`is_teams_conversation_connector-vX.Y.Z`; it continues `is_teams_module`,
+whose last version is 0.3.3.
+
 Each version is tagged `is_teams_module-vX.Y.Z` (annotated) on main, or
 on its release branch when it is cut from an earlier tag. From 0.0.27
 each is also published on pub.dev, where services depend on it; earlier
@@ -8,6 +12,8 @@ versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 
 ## 0.4.0
 
+- Breaking: the package is `is_teams_conversation_connector`, imported
+  as `package:is_teams_conversation_connector/is_teams_conversation_connector.dart`.
 - Breaking: the translator runs in the relay, at receipt, and remembers
   nothing. The relay records each delivery with its translations
   (is_relay 0.22's `RelayServer(translator:)`), and reads nothing back. `TeamsEventTranslator` implements is_relayed_event_vocabulary's

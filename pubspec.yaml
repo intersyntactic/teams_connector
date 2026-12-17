@@ -1,7 +1,8 @@
-name: is_teams_module
+name: is_teams_conversation_connector
 description: >-
-  The Teams module for intersyntactic: what people say and press in
-  Microsoft Teams, taken in as nodes on a trajectory.
+  The Teams conversation connector for intersyntactic: the relay that takes
+  in what people say and press in Microsoft Teams, and the drawing of the
+  agent's posts there.
 version: 0.4.0
 repository: https://github.com/intersyntactic/teams_module
 

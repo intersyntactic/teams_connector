@@ -15,7 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:is_relay/is_relay.dart';
-import 'package:is_teams_module/is_teams_module.dart';
+import 'package:is_teams_conversation_connector/is_teams_conversation_connector.dart';
 import 'package:test/test.dart';
 
 import 'support/fixtures.dart';

@@ -1,4 +1,4 @@
-# is_teams_module
+# is_teams_conversation_connector
 
 The Teams module for intersyntactic. It lets a Microsoft Teams chat take part
 in a mission: what a mission shows a person arrives as a message or a card,

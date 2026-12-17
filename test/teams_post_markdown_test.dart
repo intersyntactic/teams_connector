@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
-import 'package:is_teams_module/is_teams_module.dart';
+import 'package:is_teams_conversation_connector/is_teams_conversation_connector.dart';
 import 'package:test/test.dart';
 
 final trajectory = TrajectoryId.parse('a1' * 32)!;

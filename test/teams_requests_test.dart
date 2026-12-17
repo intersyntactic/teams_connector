@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show ContentType, Method;
 import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
-import 'package:is_teams_module/is_teams_module.dart';
+import 'package:is_teams_conversation_connector/is_teams_conversation_connector.dart';
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin;
 import 'package:test/test.dart';
