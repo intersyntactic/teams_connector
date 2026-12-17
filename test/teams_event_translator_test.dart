@@ -150,7 +150,7 @@ void main() {
         expect(said.key, EventKey.parse('message:1730881234567'));
         expect(said.from, ada);
         expect(said.message.value, 'a:1personal|1730881234567');
-        expect(said.node.text, 'Looks right to me');
+        expect(said.node.text.text, 'Looks right to me');
       },
     );
 
@@ -242,7 +242,7 @@ void main() {
         said.containingAddress,
         AddressInExternalSystem.parse('teams:$channel'),
       );
-      expect(said.node.text, 'test');
+      expect(said.node.text.text, 'test');
     });
 
     test('in a chat sits inside nothing', () {
@@ -262,9 +262,9 @@ void main() {
         quotingBea(message(id: 'act-2', text: '<at>Bot</at>'), 'act-1'),
       ]);
       // Only an @-mention on a quote says "look at this", with no words.
-      expect((r as MessageSaid).node.text, isEmpty);
+      expect((r as MessageSaid).node.text.text, isEmpty);
       final quotes = r.node.quotes!;
-      expect((quotes.author as UnknownAuthor).displayName, 'Bea');
+      expect((quotes.author as UnknownAuthor).displayName?.text, 'Bea');
       expect(quotes.source.value, 'a:1personal|act-1');
     });
 
@@ -272,7 +272,7 @@ void main() {
       final [r] = translateEach([
         quotingBea(message(id: 'act-2', text: 'not quite'), 'act-1'),
       ]);
-      expect((r as MessageSaid).node.text, 'not quite');
+      expect((r as MessageSaid).node.text.text, 'not quite');
       expect(r.node.quotes!.source.value, 'a:1personal|act-1');
     });
 
@@ -302,7 +302,7 @@ void main() {
         },
       ]);
       expect((r as MessageSaid).from.value, 'teams:$tenant/bot:other-bot');
-      expect(r.node.text, 'Build 41 failed');
+      expect(r.node.text.text, 'Build 41 failed');
     });
 
     group('says whether a person said it', () {
@@ -342,7 +342,7 @@ void main() {
     test('quoting themselves names them as Teams showed', () {
       final [r] = translateEach([quotingBea(fromBea('act-2'), 'act-1')]);
       final author = (r as MessageSaid).node.quotes!.author as UnknownAuthor;
-      expect(author.displayName, 'Bea');
+      expect(author.displayName?.text, 'Bea');
     });
 
     test('quoting someone not yet heard from names them as Teams showed', () {
@@ -350,7 +350,7 @@ void main() {
         quotingBea(message(id: 'act-2', text: '<at>Bot</at>'), 'act-1'),
       ]);
       final author = (r as MessageSaid).node.quotes!.author as UnknownAuthor;
-      expect(author.displayName, 'Bea');
+      expect(author.displayName?.text, 'Bea');
     });
 
     test('by someone Teams names no Entra id for is nothing to admit', () {

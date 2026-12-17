@@ -15,11 +15,7 @@ dependencies:
   is_model_vocabulary: ^0.8.0
   is_node_vocabulary: ^0.1.0
   is_outcome_vocabulary: ^0.5.0
-  # Until is_relay 0.22.0 publishes.
-  is_relay:
-    git:
-      url: https://github.com/intersyntactic/relay
-      ref: 495b6e2c7e1d1b63b4413c9f440d0c230e653682
+  is_relay: ^0.22.0
   is_relayed_event_vocabulary: ^0.11.0
   is_sign_in_vocabulary: ^0.1.4
   is_web_address_vocabulary: ^0.4.2
@@ -30,12 +26,7 @@ dev_dependencies:
   is_content_id: ^0.2.1
   json_schema: ^5.2.2
   lints: ^6.1.0
-  test: ^1.33.0
+  test: ^1.34.0
 
 executables:
   teams-post-drawing: teams_post_drawing
-
-# Until is_relay 0.22.0 publishes on checked_json 0.7: its branch still
-# names ^0.6.
-dependency_overrides:
-  checked_json: ^0.7.5

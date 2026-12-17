@@ -82,8 +82,8 @@ sealed class TeamsEvent {
   Map<String, Object?> get _own;
 
   /// What the relay records for this activity, in place of its body: the
-  /// projection's version, the case, and its fields, always in this order,
-  /// so the same activity is always the same bytes.
+  /// projection's version, the case, and its fields. checked_json writes
+  /// keys sorted, so the same activity is always the same bytes.
   JsonObject projection() => JsonObject.of({
     _version: teamsProjectionVersion,
     _kindKey: _kind.asRecorded,

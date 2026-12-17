@@ -153,9 +153,8 @@ void main() {
       }
     });
 
-    test('starts with its version and case', () {
+    test('names its version and case', () {
       final p = _everyCase().first.projection();
-      expect(p.keys.take(2), ['projection', 'kind']);
       expect(p.raw('projection'), teamsProjectionVersion);
       expect(p.string('kind'), 'message');
     });
@@ -167,14 +166,14 @@ void main() {
         serviceUrl: _url,
         bot: _bot,
       ).projection();
-      expect(p.keys, [
+      expect(p.keys.toSet(), {
         'projection',
         'kind',
         'conversation',
         'id',
         'serviceUrl',
         'bot',
-      ]);
+      });
     });
 
     test('keeps a card press to its verb and trajectory', () {
