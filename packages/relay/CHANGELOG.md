@@ -5,6 +5,12 @@ at 0.3.3, with `is_teams_posting` and `is_teams_vocabulary`; the entries
 below 0.1.0 are `is_teams_module`'s, which held all three. Each version is
 tagged `is_teams_relay-vX.Y.Z`, annotated, on main.
 
+## 0.1.1
+
+- No change to the package. Released so the relay's tag builds with
+  `is_web_request_vocabulary` 0.12.1 in the lock, which it reaches through
+  is_relay and is_conversation_vocabulary, as every other r4 program does.
+
 ## 0.1.0
 
 The changes from `is_teams_module` 0.3.3, for all three packages:

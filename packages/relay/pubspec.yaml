@@ -3,7 +3,7 @@ description: >-
   Teams' relay: the check of each delivery's Bot Framework token, the
   closed projection of its activity into a TeamsEvent, the translator that
   says what each one is, and the teams-relay and fetch-teams-keys programs.
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/intersyntactic/teams_connector
 resolution: workspace
 
