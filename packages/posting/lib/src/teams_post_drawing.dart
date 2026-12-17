@@ -253,7 +253,7 @@ Map<String, Object?> _activity(
           if (cutOff)
             {
               'type': 'TextBlock',
-              'text': '(reply cut off)',
+              'text': '(post cut off)',
               'wrap': true,
               'isSubtle': true,
             },

@@ -4,6 +4,11 @@
 at 0.3.3. Each version is tagged `is_teams_posting-vX.Y.Z`, annotated, on
 main.
 
+## 0.1.2
+
+- The note on a post that was cut off reads "(post cut off)", not
+  "(reply cut off)".
+
 ## 0.1.1
 
 - Requires `is_web_request_vocabulary` ^0.12.1, so nothing builds posting

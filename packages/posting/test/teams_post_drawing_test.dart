@@ -91,7 +91,7 @@ void main() {
       );
       expect(_texts(activity), [
         'half a',
-        '(reply cut off)',
+        '(post cut off)',
         'context 152k of 200k (76%)',
       ]);
     });
@@ -212,7 +212,7 @@ void main() {
       }
       expect(_actions(parts.last), hasLength(1));
       expect(_texts(parts.last).skip(1), [
-        '(reply cut off)',
+        '(post cut off)',
         'context 152k of 200k (76%)',
       ]);
       // Joined back at the blank lines it was cut at, it is the reply.
