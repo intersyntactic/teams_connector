@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:checked_json/checked_json.dart';
-import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_teams_posting/is_teams_posting.dart';
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show Origin;
@@ -16,7 +16,7 @@ final trajectoryHex = 'a1' * 32;
 final endpointArgs = [
   '--post-endpoint',
   '{"origin":"$origin","pathPrefix":"$prefix"}',
-  '--sign-in',
+  '--account',
   'cam-teams',
   '--trajectory',
   trajectoryHex,
@@ -59,7 +59,7 @@ List<String> texts(ProposedRequest request) => [
 ];
 
 void main() {
-  test('prints one request: a post to the recorded endpoint, as the sign-in, '
+  test('prints one request: a post to the recorded endpoint, as the account, '
       'with the turn and context in the footer', () async {
     final (code, requests, _) = await run([
       ...endpointArgs,
@@ -75,7 +75,7 @@ void main() {
     expect(r.origin, Origin.parse(origin));
     expect(r.method, Method.post);
     expect(r.path.value, '${prefix}activities');
-    expect(r.signIn, SignIn.parse('cam-teams'));
+    expect(r.account, Account.parse('cam-teams'));
     expect(texts(r), ['Hello **Nick**', 'turn 3 · context 152k of 200k (76%)']);
   });
 
@@ -188,29 +188,29 @@ void main() {
       <String>[],
       [...endpointArgs, '--colour', 'red'],
       [...endpointArgs, '--turn'],
-      [...endpointArgs, '--sign-in', 'twice'],
+      [...endpointArgs, '--account', 'twice'],
       ['--post-endpoint', endpointArgs[1]],
-      ['--sign-in', 'cam-teams'],
-      ['--origin', origin, '--path-prefix', prefix, '--sign-in', 'x'],
+      ['--account', 'cam-teams'],
+      ['--origin', origin, '--path-prefix', prefix, '--account', 'x'],
       [
         '--post-endpoint',
         '{"origin":"$origin","pathPrefix":"/no/slash"}',
-        '--sign-in',
+        '--account',
         'x',
       ],
       [
         '--post-endpoint',
         '{"origin":"not a url","pathPrefix":"$prefix"}',
-        '--sign-in',
+        '--account',
         'x',
       ],
-      ['--post-endpoint', 'not json', '--sign-in', 'x'],
+      ['--post-endpoint', 'not json', '--account', 'x'],
       // A key named twice would otherwise keep whichever came last.
       [
         '--post-endpoint',
         '{"origin":"$origin","origin":"https://elsewhere.example",'
             '"pathPrefix":"$prefix"}',
-        '--sign-in',
+        '--account',
         'cam-teams',
         '--trajectory',
         trajectoryHex,

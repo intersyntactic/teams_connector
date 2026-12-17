@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show ContentType, Method;
-import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_teams_posting/is_teams_posting.dart';
 import 'package:is_teams_vocabulary/is_teams_vocabulary.dart';
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
@@ -11,7 +11,7 @@ import 'package:test/test.dart';
 
 final serviceUrl = Uri.parse('https://smba.trafficmanager.net/amer/');
 const conversation = 'a:1personal;messageid=17';
-final bot = SignIn.parse('test-bot')!;
+final bot = Account.parse('test-bot')!;
 
 void main() {
   TeamsPost post({String? replyToId, Uri? url}) => TeamsPost(
@@ -29,7 +29,7 @@ void main() {
       r.path.value,
       '/amer/v3/conversations/a%3A1personal%3Bmessageid%3D17/activities',
     );
-    expect(r.signIn, bot);
+    expect(r.account, bot);
     expect(jsonDecode(r.body!.text), {'type': 'message', 'text': 'hi'});
     expect(r.body!.contentType, ContentType.json);
   });
@@ -96,7 +96,7 @@ void main() {
           conversation: conversation,
           activityId: '1730881000000',
           activity: const {'type': 'message'},
-          signIn: bot,
+          account: bot,
         ),
       ]) {
         expect(r.path.value, startsWith(prefix.value));
@@ -129,7 +129,7 @@ void main() {
       conversation: conversation,
       activityId: 'card-1',
       activity: {'type': 'message'},
-      signIn: bot,
+      account: bot,
     );
     expect(r.method, Method.put);
     expect(r.path.value, endsWith('/activities/card-1'));
@@ -160,7 +160,7 @@ void main() {
         conversation: '..',
         activityId: 'card-1',
         activity: {'type': 'message'},
-        signIn: bot,
+        account: bot,
       ),
       throwsArgumentError,
     );

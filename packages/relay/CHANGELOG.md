@@ -18,6 +18,10 @@ tagged `is_teams_relay-vX.Y.Z`, annotated, on main.
 - Breaking: `TeamsGateDecision` gains `TeamsBodyUndecodable`, and
   `TeamsRefusal.bodyNotJson` is gone.
 - `teamsProjectionVersion` is 3.
+- Requires is_relay ^0.23.0, is_relayed_event_vocabulary ^0.12.0,
+  is_conversation_vocabulary ^0.14.0 and is_teams_vocabulary ^0.2.0, the
+  versions on is_account_vocabulary, which replaces is_sign_in_vocabulary.
+  Nothing here named a sign-in.
 
 ## 0.1.1
 
