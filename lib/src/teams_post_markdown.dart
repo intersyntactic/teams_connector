@@ -1,30 +1,30 @@
-/// A reply's markdown read as blocks, each drawn as the Adaptive Card
+/// A post's markdown read as blocks, each drawn as the Adaptive Card
 /// element Teams renders it with.
 ///
 /// A card's TextBlock renders only bold, italic, lists and links; Teams
 /// shows headings, fenced code, tables and block quotes in it as raw text.
-/// So those four are taken out of the reply and drawn as elements of their
+/// So those four are taken out of the post and drawn as elements of their
 /// own, and everything else stays TextBlock markdown, as the model wrote it.
 library;
 
-import 'teams_reply.dart' show splitToFit;
+import 'teams_post_drawing.dart' show splitToFit;
 
-/// One block of a reply, in the order the reply has them.
-sealed class ReplyMarkdownBlock {
-  const ReplyMarkdownBlock();
+/// One block of a post, in the order the post has them.
+sealed class PostMarkdownBlock {
+  const PostMarkdownBlock();
 
   /// The card element that draws this block.
   Map<String, Object?> get cardElement;
 
   /// This block cut into blocks of its own kind that each [fits], in order.
   /// Each piece is cut as [splitToFit] cuts text.
-  List<ReplyMarkdownBlock> splitToFit(
-    bool Function(ReplyMarkdownBlock piece) fits,
+  List<PostMarkdownBlock> splitToFit(
+    bool Function(PostMarkdownBlock piece) fits,
   );
 }
 
 /// Text TextBlock markdown renders: paragraphs, lists, bold, italic, links.
-final class ProseBlock extends ReplyMarkdownBlock {
+final class ProseBlock extends PostMarkdownBlock {
   const ProseBlock(this.text);
 
   final String text;
@@ -33,8 +33,8 @@ final class ProseBlock extends ReplyMarkdownBlock {
   Map<String, Object?> get cardElement => _textBlock(text);
 
   @override
-  List<ReplyMarkdownBlock> splitToFit(
-    bool Function(ReplyMarkdownBlock piece) fits,
+  List<PostMarkdownBlock> splitToFit(
+    bool Function(PostMarkdownBlock piece) fits,
   ) => [
     for (final part in _splitText(text, (s) => fits(ProseBlock(s))))
       ProseBlock(part),
@@ -42,7 +42,7 @@ final class ProseBlock extends ReplyMarkdownBlock {
 }
 
 /// A `#` heading, drawn larger and bold by its [level], 1 to 6.
-final class HeadingBlock extends ReplyMarkdownBlock {
+final class HeadingBlock extends PostMarkdownBlock {
   const HeadingBlock(this.level, this.text);
 
   final int level;
@@ -60,8 +60,8 @@ final class HeadingBlock extends ReplyMarkdownBlock {
   };
 
   @override
-  List<ReplyMarkdownBlock> splitToFit(
-    bool Function(ReplyMarkdownBlock piece) fits,
+  List<PostMarkdownBlock> splitToFit(
+    bool Function(PostMarkdownBlock piece) fits,
   ) => [
     for (final part in _splitText(text, (s) => fits(HeadingBlock(level, s))))
       HeadingBlock(level, part),
@@ -71,7 +71,7 @@ final class HeadingBlock extends ReplyMarkdownBlock {
 /// A fenced code block, drawn as Teams' CodeBlock, which Teams desktop and
 /// iOS both draw. A client without CodeBlock draws the fallback: the same
 /// code in a monospace TextRun, which reads no markdown.
-final class FencedCodeBlock extends ReplyMarkdownBlock {
+final class FencedCodeBlock extends PostMarkdownBlock {
   const FencedCodeBlock(this.code, this.language);
 
   final String code;
@@ -94,8 +94,8 @@ final class FencedCodeBlock extends ReplyMarkdownBlock {
   /// are the code again. A line too long for a message alone is cut
   /// between characters, and shows as broken across blocks.
   @override
-  List<ReplyMarkdownBlock> splitToFit(
-    bool Function(ReplyMarkdownBlock piece) fits,
+  List<PostMarkdownBlock> splitToFit(
+    bool Function(PostMarkdownBlock piece) fits,
   ) {
     bool codeFits(String code) => fits(FencedCodeBlock(code, language));
     final runs = <String>[];
@@ -123,7 +123,7 @@ final class FencedCodeBlock extends ReplyMarkdownBlock {
 /// padded to the header's. Each cell is TextBlock markdown, and each row
 /// keeps the line it was written as. A client without tables draws
 /// [source], those lines as the model wrote them.
-final class TableBlock extends ReplyMarkdownBlock {
+final class TableBlock extends PostMarkdownBlock {
   const TableBlock(this.header, this.delimiterLine, this.rows);
 
   final TableRowAsWritten header;
@@ -165,14 +165,14 @@ final class TableBlock extends ReplyMarkdownBlock {
   /// that can't keep that shape, a header or one row too big for any
   /// message, is drawn as its [source] instead, cut as prose.
   @override
-  List<ReplyMarkdownBlock> splitToFit(
-    bool Function(ReplyMarkdownBlock piece) fits,
+  List<PostMarkdownBlock> splitToFit(
+    bool Function(PostMarkdownBlock piece) fits,
   ) {
     TableBlock of(List<TableRowAsWritten> rows) =>
         TableBlock(header, delimiterLine, rows);
     final asProse = ProseBlock(source);
     if (!fits(of(const []))) return asProse.splitToFit(fits);
-    final pieces = <ReplyMarkdownBlock>[];
+    final pieces = <PostMarkdownBlock>[];
     var run = <TableRowAsWritten>[];
     for (final row in rows) {
       if (fits(of([...run, row]))) {
@@ -193,7 +193,7 @@ typedef TableRowAsWritten = ({List<String> cells, String line});
 
 /// A `>` block quote, its [text] as TextBlock markdown in a shaded
 /// container.
-final class QuoteBlock extends ReplyMarkdownBlock {
+final class QuoteBlock extends PostMarkdownBlock {
   const QuoteBlock(this.text);
 
   final String text;
@@ -206,8 +206,8 @@ final class QuoteBlock extends ReplyMarkdownBlock {
   };
 
   @override
-  List<ReplyMarkdownBlock> splitToFit(
-    bool Function(ReplyMarkdownBlock piece) fits,
+  List<PostMarkdownBlock> splitToFit(
+    bool Function(PostMarkdownBlock piece) fits,
   ) => [
     for (final part in _splitText(text, (s) => fits(QuoteBlock(s))))
       QuoteBlock(part),
@@ -264,12 +264,12 @@ enum TeamsCodeLanguage {
 /// other lines is prose, kept as written less its blank first and last
 /// lines. Text with nothing in it but blank lines is one prose block of it
 /// as it is.
-List<ReplyMarkdownBlock> replyMarkdownBlocks(String text) {
+List<PostMarkdownBlock> postMarkdownBlocks(String text) {
   final lines = text
       .replaceAll('\r\n', '\n')
       .replaceAll('\r', '\n')
       .split('\n');
-  final blocks = <ReplyMarkdownBlock>[];
+  final blocks = <PostMarkdownBlock>[];
   final prose = <String>[];
   void endProse() {
     final kept = _trimBlankLines(prose);

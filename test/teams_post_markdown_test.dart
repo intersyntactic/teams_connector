@@ -21,7 +21,7 @@ List<Map<String, Object?>> _body(Map<String, Object?> activity) {
 
 /// The card body of [text] drawn as one message, no footer.
 List<Map<String, Object?>> _drawn(String text) =>
-    _body(drawTeamsReply(text, trajectory: trajectory).single);
+    _body(drawTeamsPost(text, trajectory: trajectory).single);
 
 /// A table element's cell texts, row by row, the header first.
 List<List<String>> _cellTexts(Map<String, Object?> table) => [
@@ -220,7 +220,7 @@ void main() {
       final lines = [
         for (var i = 0; i < 200; i++) i % 7 == 0 ? '' : 'x = $i  # ${'y' * 40}',
       ];
-      final messages = drawTeamsReply(
+      final messages = drawTeamsPost(
         '```py\n${lines.join('\n')}\n```',
         trajectory: trajectory,
         byteCap: 4000,
@@ -244,7 +244,7 @@ void main() {
 
     test('cuts a table between rows, each piece with the header', () {
       final rows = [for (var i = 0; i < 120; i++) '| $i | ${'z' * 40} |'];
-      final messages = drawTeamsReply(
+      final messages = drawTeamsPost(
         ['| n | text |', '| - | - |', ...rows].join('\n'),
         trajectory: trajectory,
         byteCap: 4000,
@@ -269,7 +269,7 @@ void main() {
         'to fit, header included', () {
       final wide = 'h' * 5000;
       final source = '| $wide | b |\n| - | - |\n| 1 | 2 |';
-      final messages = drawTeamsReply(
+      final messages = drawTeamsPost(
         source,
         trajectory: trajectory,
         byteCap: 4000,
@@ -285,7 +285,7 @@ void main() {
     test('a split table falls back to its rows as written, escapes and '
         'alignment kept', () {
       final rows = [for (var i = 0; i < 120; i++) '| $i | x\\|y ${'z' * 40} |'];
-      final messages = drawTeamsReply(
+      final messages = drawTeamsPost(
         ['| n | text |', '| :- | --: |', ...rows].join('\n'),
         trajectory: trajectory,
         byteCap: 4000,
@@ -307,7 +307,7 @@ void main() {
     test('a table with a row too wide for any message is drawn as its text, '
         'header and all', () {
       final source = '| n | text |\n| - | - |\n| 1 | ${'w' * 6000} |';
-      final messages = drawTeamsReply(
+      final messages = drawTeamsPost(
         source,
         trajectory: trajectory,
         byteCap: 4000,
@@ -323,17 +323,17 @@ void main() {
     test('refuses a cap on messages below one, and a byte cap the card '
         'itself overfills', () {
       expect(
-        () => drawTeamsReply('hi', trajectory: trajectory, maxMessages: 0),
+        () => drawTeamsPost('hi', trajectory: trajectory, maxMessages: 0),
         throwsArgumentError,
       );
       expect(
-        () => drawTeamsReply('hi', trajectory: trajectory, byteCap: 100),
+        () => drawTeamsPost('hi', trajectory: trajectory, byteCap: 100),
         throwsArgumentError,
       );
     });
 
     test('puts several small blocks in one message', () {
-      final messages = drawTeamsReply(
+      final messages = drawTeamsPost(
         '# A\ntext\n```\ncode\n```',
         trajectory: trajectory,
       );

@@ -1,4 +1,4 @@
-/// The requests that post a reply in a Teams conversation, and what each
+/// The requests that make a post in a Teams conversation, and what each
 /// one posted, for the airlock to grant, sign and send.
 library;
 
@@ -21,15 +21,15 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         RefusingStatus,
         RequestBody;
 
-import 'teams_reply.dart';
+import 'teams_post_drawing.dart';
 
-/// Teams' writer of reply requests: each message of the reply as
-/// [drawTeamsReply] draws it, at most [teamsReplyMaxMessages], posted to the
+/// Teams' writer of post requests: each message of the post as
+/// [drawTeamsPost] draws it, at most [teamsPostMaxMessages], posted to the
 /// Bot Connector as `POST {prefix}activities`, where the prefix is the
 /// conversation's as the logbook recorded it. Pure: no sign-in, no I/O.
-final class TeamsReplyRequests
+final class TeamsPostRequests
     implements WritesPostRequests<PostsUnderWebAddress> {
-  const TeamsReplyRequests();
+  const TeamsPostRequests();
 
   @override
   List<ProposedRequest> draw(
@@ -42,11 +42,11 @@ final class TeamsReplyRequests
       throw ArgumentError.value(to, 'to', 'has no path for activities');
     }
     return [
-      for (final activity in drawTeamsReply(
+      for (final activity in drawTeamsPost(
         content.text.value,
         trajectory: trajectory,
         footer: content.footer?.value,
-        maxMessages: teamsReplyMaxMessages,
+        maxMessages: teamsPostMaxMessages,
       ))
         ProposedRequest.change(
           to.prefix.origin,
@@ -63,7 +63,7 @@ final class TeamsReplyRequests
   CreationReadingRule get readingRule => teamsPostReadingRule;
 }
 
-/// How the Bot Connector answers a post: [TeamsReplyRequests.readingRule].
+/// How the Bot Connector answers a post: [TeamsPostRequests.readingRule].
 final teamsPostReadingRule = CreationReadingRule.of(
   refusingStatuses: [
     for (var code = 400; code < 500; code++) RefusingStatus.parse(code)!,

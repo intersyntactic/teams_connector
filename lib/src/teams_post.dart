@@ -16,7 +16,7 @@ final class TeamsPost {
   final Uri serviceUrl;
   final String conversation;
 
-  /// The message it answers, so Teams shows the reply under it.
+  /// The message it answers, so Teams shows this one under it.
   final String? replyToId;
 
   /// The Bot Framework activity to send.

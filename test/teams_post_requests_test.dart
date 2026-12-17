@@ -9,12 +9,12 @@ import 'package:test/test.dart';
 
 final trajectory = TrajectoryId.parse('a1' * 32)!;
 final to = PostsUnderWebAddress(
-  teamsReplyEndpoint(
+  teamsPostEndpoint(
     Uri.parse('https://smba.trafficmanager.net/amer/'),
     '19:c1@thread.v2',
   )!,
 );
-const writer = TeamsReplyRequests();
+const writer = TeamsPostRequests();
 
 PostContent content(String text, {String? footer}) => PostContent(
   text: PostText.parse(text)!,
@@ -33,11 +33,11 @@ void main() {
         trajectory,
         content(text, footer: footer),
       );
-      final activities = drawTeamsReply(
+      final activities = drawTeamsPost(
         text,
         trajectory: trajectory,
         footer: footer,
-        maxMessages: teamsReplyMaxMessages,
+        maxMessages: teamsPostMaxMessages,
       );
       expect(requests.length, greaterThan(1));
       expect(requests, hasLength(activities.length));
@@ -82,11 +82,11 @@ void main() {
       }
     });
 
-    test('stops at teamsReplyMaxMessages, the last saying it was cut off', () {
+    test('stops at teamsPostMaxMessages, the last saying it was cut off', () {
       final text = [for (var i = 0; i < 40; i++) 'p$i ${'x' * 20000}']
           .join('\n\n');
       final requests = writer.draw(to, trajectory, content(text));
-      expect(requests, hasLength(teamsReplyMaxMessages));
+      expect(requests, hasLength(teamsPostMaxMessages));
       expect(requests.last.body!.text, contains('(reply cut off)'));
     });
   });

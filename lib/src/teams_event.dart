@@ -650,7 +650,7 @@ final class TeamsCardAction extends TeamsEvent {
   /// The action's verb; null when the press sent none.
   final CardActionVerb? verb;
 
-  /// The trajectory a reply's Close names in its data, when it names one.
+  /// The trajectory a post's Close names in its data, when it names one.
   /// The Teams client sends the data back and could send anything, so this
   /// is only a claim: the docking station closes it only while it is the
   /// trajectory open where the press came from.

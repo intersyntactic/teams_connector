@@ -8,7 +8,7 @@ import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart';
 import 'package:test/test.dart';
 
-import '../bin/teams_reply_drawing.dart' as app;
+import '../bin/teams_post_drawing.dart' as app;
 
 const origin = 'https://smba.trafficmanager.net';
 const prefix = '/amer/v3/conversations/a%3A1personal/';
@@ -175,7 +175,7 @@ void main() {
     final text = List.filled(40000, 'a line of a very long reply').join('\n');
     final (code, requests, _) = await run(endpointArgs, stdin: text);
     expect(code, 0);
-    expect(requests, hasLength(teamsReplyMaxMessages));
+    expect(requests, hasLength(teamsPostMaxMessages));
     expect(texts(requests.last), contains('(reply cut off)'));
     expect(
       utf8.encode(requests.last.body!.text).length,
@@ -233,7 +233,7 @@ void main() {
       expect(code, 64, reason: '$args');
       expect(requests, isEmpty, reason: '$args');
       expect(err, contains('usage'), reason: '$args');
-      expect(err, startsWith('teams-reply-drawing: '), reason: '$args');
+      expect(err, startsWith('teams-post-drawing: '), reason: '$args');
     }
   });
 

@@ -18,7 +18,7 @@ import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
 
 import 'teams_post.dart';
 
-/// [post] as a request: a new message, or a reply under
+/// [post] as a request: a new message, or one under
 /// [TeamsPost.replyToId]. The driver's `Sent.created` is the new message's
 /// id.
 ProposedRequest teamsPostRequest(TeamsPost post, SignIn signIn) => _request(
@@ -49,7 +49,7 @@ ProposedRequest teamsUpdateRequest({
 ///
 /// A conversation id can be spelled in a path two ways (`19:…` and
 /// `19%3A…`); [PathPrefix.covers] takes either, and the requests built here
-/// and the reply endpoint recorded for the conversation both spell it this
+/// and the post endpoint recorded for the conversation both spell it this
 /// one way: the id percent-encoded, escapes in upper case. Null when the id
 /// would lead the path off the site.
 PathPrefix? teamsConversationPathPrefix(Uri serviceUrl, String conversation) {
@@ -61,10 +61,10 @@ PathPrefix? teamsConversationPathPrefix(Uri serviceUrl, String conversation) {
   );
 }
 
-/// Where a reply to [conversation] on [serviceUrl] goes: its origin and path
+/// Where a post to [conversation] on [serviceUrl] goes: its origin and path
 /// prefix, worked out once, when the event is read, and recorded. Null
 /// unless both are: an https site and a path that stays on it.
-AddressPrefix? teamsReplyEndpoint(Uri serviceUrl, String conversation) {
+AddressPrefix? teamsPostEndpoint(Uri serviceUrl, String conversation) {
   final origin = teamsConversationOrigin(serviceUrl);
   final prefix = teamsConversationPathPrefix(serviceUrl, conversation);
   return origin == null || prefix == null

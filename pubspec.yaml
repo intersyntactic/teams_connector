@@ -35,7 +35,7 @@ dev_dependencies:
   test: ^1.33.0
 
 executables:
-  teams-reply-drawing: teams_reply_drawing
+  teams-post-drawing: teams_post_drawing
 
 # Until is_relay 0.22 takes is_relayed_event_vocabulary ^0.11.
 dependency_overrides:

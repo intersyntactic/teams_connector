@@ -504,11 +504,11 @@ void main() {
       expect(asked.trajectory, TrajectoryId.parse(trajectoryHex));
     });
 
-    test('of the Close on a reply drawTeamsReply drew names the '
+    test('of the Close on a reply drawTeamsPost drew names the '
         'trajectory '
         'it was built with', () {
       final trajectory = TrajectoryId.parse(trajectoryHex)!;
-      final reply = drawTeamsReply('hi', trajectory: trajectory).last;
+      final reply = drawTeamsPost('hi', trajectory: trajectory).last;
       final card = JsonObject.decode(jsonEncode(reply))
           .objects('attachments')
           .single
@@ -682,7 +682,7 @@ void main() {
         pressed('approve'),
         closePressed(trajectory: trajectoryHex),
       ]);
-      final chat = teamsReplyEndpoint(Uri.parse(serviceUrl), 'a:1personal');
+      final chat = teamsPostEndpoint(Uri.parse(serviceUrl), 'a:1personal');
       expect(chat, isNotNull);
       expect(
         translated.map((r) => (r as AddressedEvent).postEndpoint),
@@ -710,9 +710,7 @@ void main() {
       ]);
       expect(
         (r as MessageSaid).postEndpoint,
-        PostsUnderWebAddress(
-          teamsReplyEndpoint(Uri.parse(serviceUrl), thread)!,
-        ),
+        PostsUnderWebAddress(teamsPostEndpoint(Uri.parse(serviceUrl), thread)!),
       );
     });
 
@@ -723,7 +721,7 @@ void main() {
       ]);
       expect(
         (r as MessageSaid).postEndpoint,
-        PostsUnderWebAddress(teamsReplyEndpoint(Uri.parse(au), 'a:1personal')!),
+        PostsUnderWebAddress(teamsPostEndpoint(Uri.parse(au), 'a:1personal')!),
       );
     });
   });

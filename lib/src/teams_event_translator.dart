@@ -22,8 +22,8 @@ final teamsEventSource = RelayedEventSource.parse('teams')!;
 /// admits events under trajectories (RULINGS): a message is [MessageSaid]
 /// with the [UserSaid] made from it, CAM or a person added to a
 /// conversation is [ActorsJoinedAddress], a press of Approve or Not yet on a
-/// card is [ShownMessageJudged] for that card, a press of a reply's "Close
-/// trajectory" is [PersonAskedToCloseTrajectory] naming that reply and the
+/// card is [ShownMessageJudged] for that card, a press of a post's "Close
+/// trajectory" is [PersonAskedToCloseTrajectory] naming that post and the
 /// trajectory its data names, and everything else is [NothingToAdmit] for
 /// now:
 ///
@@ -96,7 +96,7 @@ Translation? _read(TeamsEvent event) {
   // origin is the one Microsoft signed for; the path is the conversation.
   // Teams' Bot Connector takes a post under a web address that names
   // the conversation.
-  final postEndpoint = switch (teamsReplyEndpoint(
+  final postEndpoint = switch (teamsPostEndpoint(
     event.serviceUrl,
     event.conversation,
   )) {
@@ -164,7 +164,7 @@ Translation? _read(TeamsEvent event) {
       return switch (event.verb) {
         CardActionVerb.approve => Translated(judged(const ApprovedVerdict())),
         CardActionVerb.notYet => Translated(judged(const HeldOffVerdict())),
-        // A Close names the trajectory its reply was in; one that names
+        // A Close names the trajectory its post was in; one that names
         // none closes nothing.
         CardActionVerb.close => switch (event.trajectory) {
           final trajectory? => Translated(

@@ -1,15 +1,15 @@
-/// The Teams drawing of a reply: how a reply shows in a Teams conversation,
+/// The Teams drawing of a post: how a post shows in a Teams conversation,
 /// going out.
 ///
-/// A reply is drawn as an Adaptive Card per message, its text in it, and at
+/// A post is drawn as an Adaptive Card per message, its text in it, and at
 /// the bottom a footer saying the turn and how full the model's context is,
-/// with "Close trajectory" in the card's menu. A reply too long for one
+/// with "Close trajectory" in the card's menu. A post too long for one
 /// message is split across several, in order, and only the last carries
-/// the footer, the menu and any note that the reply was cut off.
+/// the footer, the menu and any note that the post was cut off.
 ///
-/// teams_module is the one place these bytes are made: [drawTeamsReply]
-/// draws them, and `TeamsReplyRequests` turns them into the requests that
-/// post them, to the conversation's reply endpoint as the logbook recorded
+/// teams_module is the one place these bytes are made: [drawTeamsPost]
+/// draws them, and `TeamsPostRequests` turns them into the requests that
+/// post them, to the conversation's post endpoint as the logbook recorded
 /// it.
 library;
 
@@ -20,38 +20,38 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
 import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
 
 import 'teams_event.dart' show CardActionVerb;
-import 'teams_reply_markdown.dart';
+import 'teams_post_markdown.dart';
 
 /// The most a message may weigh, encoded, by Microsoft's docs: about 28 KB.
 /// Not yet measured against Teams.
 const teamsMessageByteCap = 28000;
 
-/// The most messages one reply goes out as. Past it the reply is cut off at
+/// The most messages one post goes out as. Past it the post is cut off at
 /// the last message, which says so: each message is up to
 /// [teamsMessageByteCap], and every byte sent is kept in the logbook too.
-const teamsReplyMaxMessages = 10;
+const teamsPostMaxMessages = 10;
 
-/// [reply] as the Teams messages it goes out as, in posting order, each
+/// [output], the model's, as the Teams messages it goes out as, in posting order, each
 /// [teamsMessageByteCap] or less once encoded, at most
-/// [teamsReplyMaxMessages], the last closing [trajectory]. Always at least
+/// [teamsPostMaxMessages], the last closing [trajectory]. Always at least
 /// one.
-List<Map<String, Object?>> teamsReplyActivities(
-  ModelReply reply, {
+List<Map<String, Object?>> teamsPostActivities(
+  ModelReply output, {
   required TrajectoryId trajectory,
   int byteCap = teamsMessageByteCap,
-}) => drawTeamsReply(
-  reply.text,
+}) => drawTeamsPost(
+  output.text,
   trajectory: trajectory,
-  footer: switch (reply.usage) {
+  footer: switch (output.usage) {
     final usage? => contextFooter(usage),
     null => null,
   },
-  cutOff: reply is CutOffReply,
+  cutOff: output is CutOffReply,
   byteCap: byteCap,
-  maxMessages: teamsReplyMaxMessages,
+  maxMessages: teamsPostMaxMessages,
 );
 
-/// The reply [text] drawn for Teams: the messages it shows as, in posting
+/// The post [text] drawn for Teams: the messages it shows as, in posting
 /// order, each [byteCap] or less once encoded, the last carrying [footer],
 /// the menu that closes [trajectory] and, when [cutOff] or when it takes
 /// more than [maxMessages], a note that it was cut off. Always at least
@@ -60,7 +60,7 @@ List<Map<String, Object?>> teamsReplyActivities(
 /// Throws an [ArgumentError] when [maxMessages] is below one, or when
 /// [byteCap] can't hold the card with [footer] and a piece cut down to one
 /// character.
-List<Map<String, Object?>> drawTeamsReply(
+List<Map<String, Object?>> drawTeamsPost(
   String text, {
   required TrajectoryId trajectory,
   String? footer,
@@ -71,7 +71,7 @@ List<Map<String, Object?>> drawTeamsReply(
   if (maxMessages != null && maxMessages < 1) {
     throw ArgumentError.value(maxMessages, 'maxMessages', 'is below one');
   }
-  bool fitsAsLast(List<ReplyMarkdownBlock> body, {required bool cut}) =>
+  bool fitsAsLast(List<PostMarkdownBlock> body, {required bool cut}) =>
       utf8
           .encode(
             jsonEncode(
@@ -81,16 +81,16 @@ List<Map<String, Object?>> drawTeamsReply(
           .length <=
       byteCap;
   // Every message is weighed as the last would be, footer and all, and with
-  // the cut-off note whenever the reply could be cut, so one that fits
+  // the cut-off note whenever the post could be cut, so one that fits
   // stays fitting wherever it lands, the last place included.
   final weighCut = cutOff || maxMessages != null;
-  bool fits(ReplyMarkdownBlock block) => fitsAsLast([block], cut: weighCut);
+  bool fits(PostMarkdownBlock block) => fitsAsLast([block], cut: weighCut);
   final pieces = [
-    for (final block in replyMarkdownBlocks(text))
+    for (final block in postMarkdownBlocks(text))
       ...(fits(block) ? [block] : block.splitToFit(fits)),
   ];
-  var messages = <List<ReplyMarkdownBlock>>[];
-  var body = <ReplyMarkdownBlock>[];
+  var messages = <List<PostMarkdownBlock>>[];
+  var body = <PostMarkdownBlock>[];
   for (final piece in pieces) {
     if (body.isNotEmpty && !fitsAsLast([...body, piece], cut: weighCut)) {
       messages.add(body);
@@ -117,12 +117,12 @@ List<Map<String, Object?>> drawTeamsReply(
   ];
 }
 
-/// The footer under a reply: `3.7 · context 152k of 200k (76%)`, with each
+/// The footer under a post: `3.7 · context 152k of 200k (76%)`, with each
 /// part only when given, or null when none is. [turn] and [step] are as
 /// shown, and together read `turn.step`; either alone is named, `turn 3` or
-/// `step 7`. A turn is a person's message through to its final reply; a step
+/// `step 7`. A turn is a person's message through to the agent's final post; a step
 /// is one model call within that turn and what it caused.
-String? replyFooter({
+String? postFooter({
   int? turn,
   int? step,
   int? contextTokens,
@@ -239,12 +239,12 @@ List<String> _byCharacters(String line, bool Function(String) fits) {
 
 /// One message: an Adaptive Card 1.5, the shape that rendered in every
 /// tenant tried, holding [blocks], then the cut-off note and the [footer]
-/// when there are any. A reply's last message [closes] its trajectory:
+/// when there are any. A post's last message [closes] its trajectory:
 /// "Close trajectory" as a secondary action, which Teams draws in the
 /// card's overflow menu rather than as a button, its data naming the
 /// trajectory. A press is read as [CardActionVerb.close].
 Map<String, Object?> _activity(
-  List<ReplyMarkdownBlock> blocks, {
+  List<PostMarkdownBlock> blocks, {
   required TrajectoryId? closes,
   required bool cutOff,
   required String? footer,

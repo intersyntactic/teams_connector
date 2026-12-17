@@ -1,20 +1,20 @@
-/// One reply drawn for Teams, its cards addressed and signed as the requests
+/// One post drawn for Teams, its cards addressed and signed as the requests
 /// that would post them, for the loop to propose to the airlock. It sends
 /// and proposes nothing itself.
 ///
-///     teams-reply-drawing \
+///     teams-post-drawing \
 ///         --post-endpoint '{"origin":"https://smba.trafficmanager.net",
 ///                     "pathPrefix":"/amer/v3/conversations/<id>/"}' \
 ///         --sign-in cam-teams --trajectory <64 hex> \
 ///         [--turn 2 --step 6] [--context-tokens 152000] \
 ///         [--context-window 200000]
 ///
-/// reads the reply's text, UTF-8, on stdin, and prints the requests as one
+/// reads the post's text, UTF-8, on stdin, and prints the requests as one
 /// JSON array of is_web_request_vocabulary's encodeProposedRequest, in
 /// posting order, on stdout.
-/// The requests are [TeamsReplyRequests]' with the sign-in set, as the
-/// airlock will set it once it sends replies itself; until then this
-/// program is how a Teams reply goes out.
+/// The requests are [TeamsPostRequests]' with the sign-in set, as the
+/// airlock will set it once it sends posts itself; until then this
+/// program is how a Teams post goes out.
 /// The post endpoint is the AddressPrefix the logbook recorded
 /// it for the conversation, passed as it is; nothing here works it out
 /// again or reaches the network. The footer says the turn, the step and how
@@ -23,8 +23,8 @@
 /// `3.7`: the turn, then the model call's place within it. `--turn` without
 /// `--step` is a loop from before steps
 /// had a name, whose `--turn` carries the step; its footer reads
-/// `turn <N>` as it always has. The trajectory is the one the reply
-/// is in, a TrajectoryId in hex: the reply's "Close trajectory" closes
+/// `turn <N>` as it always has. The trajectory is the one the post
+/// is in, a TrajectoryId in hex: the post's "Close trajectory" closes
 /// that one, wherever and whenever it is pressed.
 ///
 /// Exit: 0 printed, at least one request; 64 usage; 65 the text on stdin was
@@ -46,7 +46,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show BodyToKeep, ProposedRequest, encodeProposedRequest;
 
 const usage =
-    'usage: teams-reply-drawing --post-endpoint JSON --sign-in NAME '
+    'usage: teams-post-drawing --post-endpoint JSON --sign-in NAME '
     '--trajectory HEX [--turn N --step N] [--context-tokens N] '
     '[--context-window N] < text';
 
@@ -74,12 +74,12 @@ Future<int> run(
     // wire-ok: command-line flags, read once here.
     if (!known.contains(args[i]) || i + 1 >= args.length) {
       err.writeln(
-        'teams-reply-drawing: unknown or valueless ${args[i]}\n$usage',
+        'teams-post-drawing: unknown or valueless ${args[i]}\n$usage',
       );
       return 64;
     }
     if (options.containsKey(args[i])) {
-      err.writeln('teams-reply-drawing: ${args[i]} given twice\n$usage');
+      err.writeln('teams-post-drawing: ${args[i]} given twice\n$usage');
       return 64;
     }
     options[args[i]] = args[i + 1];
@@ -90,20 +90,20 @@ Future<int> run(
       JsonValue.decode(options['--post-endpoint'] ?? ''),
     );
   } on FormatException catch (e) {
-    err.writeln('teams-reply-drawing: --post-endpoint: ${e.message}\n$usage');
+    err.writeln('teams-post-drawing: --post-endpoint: ${e.message}\n$usage');
     return 64;
   }
   final signIn = SignIn.parse(options['--sign-in'] ?? '');
   if (signIn == null) {
     err.writeln(
-      'teams-reply-drawing: --sign-in is needed and must parse\n$usage',
+      'teams-post-drawing: --sign-in is needed and must parse\n$usage',
     );
     return 64;
   }
   final trajectory = TrajectoryId.parse(options['--trajectory'] ?? '');
   if (trajectory == null) {
     err.writeln(
-      'teams-reply-drawing: --trajectory is needed, a TrajectoryId in lower-case '
+      'teams-post-drawing: --trajectory is needed, a TrajectoryId in lower-case '
       'hex\n$usage',
     );
     return 64;
@@ -122,7 +122,7 @@ Future<int> run(
     contextTokens,
     contextWindow,
   ].any((n) => n != null && n < 0)) {
-    err.writeln('teams-reply-drawing: a count is not a whole number\n$usage');
+    err.writeln('teams-post-drawing: a count is not a whole number\n$usage');
     return 64;
   }
   // Without --step, --turn is an older loop's step, shown as it always was.
@@ -134,15 +134,15 @@ Future<int> run(
   try {
     text = await input.transform(const Utf8Decoder()).join();
   } on FormatException {
-    err.writeln('teams-reply-drawing: stdin is not UTF-8');
+    err.writeln('teams-post-drawing: stdin is not UTF-8');
     return 65;
   }
-  final replyText = PostText.parse(text);
-  if (replyText == null) {
-    err.writeln('teams-reply-drawing: nothing to say on stdin');
+  final postText = PostText.parse(text);
+  if (postText == null) {
+    err.writeln('teams-post-drawing: nothing to say on stdin');
     return 65;
   }
-  final footer = replyFooter(
+  final footer = postFooter(
     turn: shownTurn,
     step: shownStep,
     contextTokens: contextTokens,
@@ -150,11 +150,11 @@ Future<int> run(
   );
 
   final requests = [
-    for (final r in const TeamsReplyRequests().draw(
+    for (final r in const TeamsPostRequests().draw(
       PostsUnderWebAddress(postEndpoint),
       trajectory,
       PostContent(
-        text: replyText,
+        text: postText,
         footer: footer == null ? null : PostText.parse(footer),
       ),
     ))
@@ -163,7 +163,7 @@ Future<int> run(
         r.origin,
         method:
             r.method.changing ??
-            (throw StateError('a reply request is a ${r.method}')),
+            (throw StateError('a post request is a ${r.method}')),
         path: r.path,
         signIn: signIn,
         body: r.body,

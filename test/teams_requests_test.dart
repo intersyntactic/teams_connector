@@ -47,7 +47,7 @@ void main() {
 
     test('joined with the path prefix as the reply endpoint, covers every '
         'request built for the conversation, and is null off https', () {
-      final endpoint = teamsReplyEndpoint(serviceUrl, conversation)!;
+      final endpoint = teamsPostEndpoint(serviceUrl, conversation)!;
       for (final r in [
         teamsPostRequest(post(), bot),
         teamsPostRequest(post(replyToId: '1730881000000'), bot),
@@ -55,7 +55,7 @@ void main() {
         expect(endpoint.covers(r.origin, r.path), isTrue, reason: '${r.path}');
       }
       expect(
-        teamsReplyEndpoint(Uri.parse('http://x.example/'), conversation),
+        teamsPostEndpoint(Uri.parse('http://x.example/'), conversation),
         isNull,
       );
     });
