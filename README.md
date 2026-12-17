@@ -1,10 +1,22 @@
-# is_teams_conversation_connector
+# teams_connector
 
-The Teams module for intersyntactic. It lets a Microsoft Teams chat take part
+Teams' connector for intersyntactic. It lets a Microsoft Teams chat take part
 in a mission: what a mission shows a person arrives as a message or a card,
 and what they say and press there comes back as nodes on its trajectory. The
 modules on that trajectory never learn Teams exists; a module that wants a person's review
 or approval plugs into this one rather than speaking Teams itself.
+
+It is a pub workspace of three packages:
+
+- `packages/relay`, `is_teams_relay`: receives what Teams delivers, checks
+  it, records a closed projection of it and translates it into logbook
+  entries. The programs `teams-relay` and `fetch-teams-keys`.
+- `packages/posting`, `is_teams_posting`: draws the agent's post as Teams
+  messages and cards and the requests that post it, for the airlock to
+  decide. It never sends anything itself. The program `teams-post-drawing`.
+- `packages/vocabulary`, `is_teams_vocabulary`: what the two agree on:
+  Teams' ids, where a post to a conversation goes, and the verbs a card
+  sends.
 
 ## Shape
 
@@ -177,15 +189,15 @@ message became.
 
 ## Status
 
-The way in is here: the relay (`bin/teams_relay.dart`, on is_relay's
+The way in is here: the relay (`packages/relay/bin/teams_relay.dart`, on is_relay's
 `RelayServer`) serves `POST /api/messages`, reads Microsoft's keys from the
-file the machine's key fetcher writes (`bin/fetch_teams_keys.dart`,
-`lib/src/bot_framework_keys_file.dart`), passes each
-delivery through the gate (`lib/src/teams_gate.dart`), and records the
-`TeamsEvent` projection it makes (`lib/src/teams_event.dart`). The docking
+file the machine's key fetcher writes (`packages/relay/bin/fetch_teams_keys.dart`,
+`packages/relay/lib/src/bot_framework_keys_file.dart`), passes each
+delivery through the gate (`packages/relay/lib/src/teams_gate.dart`), and records the
+`TeamsEvent` projection it makes (`packages/relay/lib/src/teams_event.dart`). The docking
 station reads each recorded projection back through `TeamsEventTranslator`
-(`lib/src/teams_event_translator.dart`). The way out
-is described, never sent: `lib/src/teams_requests.dart` turns a post, a
+(`packages/relay/lib/src/teams_event_translator.dart`). The way out
+is described, never sent: `packages/posting/lib/src/teams_requests.dart` turns a post, a
 reply or an edit into a request the airlock decides and the web driver signs
 and sends. The module holds no bot secret. Still to come: cards drawn from a
 shape's fields.
@@ -193,8 +205,8 @@ shape's fields.
 ## Installing the bot in a tenant
 
 ```
-dart run tool/app_package.dart --version 0.0.1 --settings-action "<app id>=CAM"   # build/cam.zip
-dart run tool/app_package.dart "<id 1>=researcher1" "<id 2>=reviewer1"           # one zip per bot
+dart run packages/relay/tool/app_package.dart --version 0.0.1 --settings-action "<app id>=CAM"   # build/cam.zip
+dart run packages/relay/tool/app_package.dart "<id 1>=researcher1" "<id 2>=reviewer1"           # one zip per bot
 ```
 
 `--settings-action` adds "Call settings" to a message's "..." menu. Its
@@ -212,12 +224,12 @@ a station coloured by who wrote it, people and agents alike.
 ## Running the relay
 
 ```
-dart run bin/fetch_teams_keys.dart /var/lib/intersyntactic-teams-keys/keys.json
+dart run packages/relay/bin/fetch_teams_keys.dart /var/lib/intersyntactic-teams-keys/keys.json
 
 TEAMS_APP_IDS=<the bots' app ids, comma-separated> TEAMS_TENANT_ALLOWLIST=<tenant ids, comma-separated> \
 LOGBOOK_SOCKET=<the logbook's writer's Unix socket> \
 TEAMS_KEYS_FILE=/var/lib/intersyntactic-teams-keys/keys.json \
-  dart run bin/teams_relay.dart
+  dart run packages/relay/bin/teams_relay.dart
 ```
 
 It listens on `127.0.0.1:8087` for a TLS proxy in front. The bot's messaging
@@ -233,9 +245,9 @@ For the arm64 box:
 
 ```
 mkdir -p build
-dart compile exe bin/teams_relay.dart --target-os linux --target-arch arm64 \
+dart compile exe packages/relay/bin/teams_relay.dart --target-os linux --target-arch arm64 \
   -o build/teams_relay-linux-arm64
-dart compile exe bin/fetch_teams_keys.dart --target-os linux --target-arch arm64 \
+dart compile exe packages/relay/bin/fetch_teams_keys.dart --target-os linux --target-arch arm64 \
   -o build/fetch_teams_keys-linux-arm64
 ```
 
@@ -323,7 +335,7 @@ from emitting approvals at all, would end approvals from Teams.
    leaves 3 for the write and the answer.
 3. **The body cap and the write rate.** The write rate is bounded at 600 a
    minute with bursts of 60. The body cap is is_relay's default of 1 MiB:
-   `bin/teams_relay.dart` doesn't set `maxBodyBytes`, though a Teams
+   `packages/relay/bin/teams_relay.dart` doesn't set `maxBodyBytes`, though a Teams
    activity is far smaller. That is a gap still to close.
 4. **A delivery that gets a 5xx.** Teams resends anything it gets no
    answer to within 15 seconds, and a 5xx is expected to be resent the

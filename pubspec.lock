@@ -42,7 +42,7 @@ packages:
     source: hosted
     version: "2.1.2"
   checked_json:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: checked_json
       sha256: "6badb435661b299a362fac8635db279798c823c8dfbf80cdc5ead46fcdd080eb"
@@ -162,7 +162,7 @@ packages:
     source: hosted
     version: "1.1.0"
   is_content_id:
-    dependency: "direct dev"
+    dependency: transitive
     description:
       name: is_content_id
       sha256: beef1b2cfd43dc6b1a938e0313b7fa1362bf985a8dd5153acae7133e12b532be
@@ -170,7 +170,7 @@ packages:
     source: hosted
     version: "0.2.1"
   is_conversation_vocabulary:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: is_conversation_vocabulary
       sha256: "1da23ff270f295260ca19133548b6aab83bf1bbda109f2a7e47cc3d03ef1e286"
@@ -194,7 +194,7 @@ packages:
     source: hosted
     version: "0.11.0"
   is_model_vocabulary:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: is_model_vocabulary
       sha256: "5dc5bcf7dc8e9181a970d841eb6337b439e56eb51944802190c9bf8f8b54b65f"
@@ -202,7 +202,7 @@ packages:
     source: hosted
     version: "0.8.0"
   is_node_vocabulary:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: is_node_vocabulary
       sha256: "1b4dc782228a9224ba6cf8c6ce9ba8853cd49ace57f153b2a93c4a13ecc664d3"
@@ -210,7 +210,7 @@ packages:
     source: hosted
     version: "0.1.0"
   is_outcome_vocabulary:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: is_outcome_vocabulary
       sha256: "4906262e203dc02422a5b2c07e54db0c26e0a996df389678cc6f985f6f5a72eb"
@@ -218,7 +218,7 @@ packages:
     source: hosted
     version: "0.5.0"
   is_relay:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: is_relay
       sha256: "84b7790e588ba8dbc83af92bd6186b6dc7e82442a10cb440ea5d7471e6aa93a7"
@@ -226,7 +226,7 @@ packages:
     source: hosted
     version: "0.22.0"
   is_relayed_event_vocabulary:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: is_relayed_event_vocabulary
       sha256: "748dbc9fbec32c3808474480eeee94aa9c28febc973a48c56aba60dc7687b03b"
@@ -234,7 +234,7 @@ packages:
     source: hosted
     version: "0.11.0"
   is_sign_in_vocabulary:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: is_sign_in_vocabulary
       sha256: "8506316d3a2356cf451f6f2bfaeca94ce1b634243783f5de0a43e7d5a29e0ca9"
@@ -242,7 +242,7 @@ packages:
     source: hosted
     version: "0.1.4"
   is_web_address_vocabulary:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: is_web_address_vocabulary
       sha256: "33a39162ed0973b2c44b7bedca3c84c1c5b7df0d029e30ecca063bd87d564f09"
@@ -250,7 +250,7 @@ packages:
     source: hosted
     version: "0.4.2"
   is_web_request_vocabulary:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: is_web_request_vocabulary
       sha256: "11e4e15a6aeb62bf6d9a3a46cd5b7f4196eb746f40f0083da3a5b8423557bd81"
@@ -258,7 +258,7 @@ packages:
     source: hosted
     version: "0.12.0"
   json_schema:
-    dependency: "direct dev"
+    dependency: transitive
     description:
       name: json_schema
       sha256: f37d9c3fdfe8c9aae55fdfd5af815d24ce63c3a0f6a2c1f0982c30f43643fa1a
@@ -266,7 +266,7 @@ packages:
     source: hosted
     version: "5.2.2"
   lints:
-    dependency: "direct dev"
+    dependency: transitive
     description:
       name: lints
       sha256: "12f842a479589fea194fe5c5a3095abc7be0c1f2ddfa9a0e76aed1dbd26a87df"
@@ -322,7 +322,7 @@ packages:
     source: hosted
     version: "1.9.1"
   pointycastle:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: pointycastle
       sha256: "92aa3841d083cc4b0f4709b5c74fd6409a3e6ba833ffc7dc6a8fee096366acf5"
@@ -450,7 +450,7 @@ packages:
     source: hosted
     version: "1.2.2"
   test:
-    dependency: "direct dev"
+    dependency: transitive
     description:
       name: test
       sha256: "832518d26b7dd905f033a88a98b27d1dcdccbe033cb67503a4f6b944ca4f042c"
