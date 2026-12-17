@@ -1,0 +1,47 @@
+name: test
+
+# One workspace, three packages, each published to pub.dev: is_teams_vocabulary,
+# is_teams_relay and is_teams_posting. Analysis and tests run against the
+# committed lock, so a run checks the versions a release ships. Each program
+# in bin/ and tool/ is compiled, which catches a dependency that breaks the
+# build but not the analyzer; each package gets a publish dry run, which
+# catches a package pub.dev would refuse. Linux only, where the relay runs:
+# its tests bind a Unix socket but never read the peer's credentials.
+# Weekly as well, because a new runner image or Dart SDK can break what
+# passes here with no change in the repo.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 20 * * 0'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get --enforce-lockfile
+      - run: dart analyze --fatal-infos
+      - run: dart test
+        working-directory: packages/vocabulary
+      - run: dart test
+        working-directory: packages/relay
+      - run: dart test
+        working-directory: packages/posting
+      - run: |
+          dart compile exe bin/teams_relay.dart -o "$RUNNER_TEMP/teams_relay"
+          dart compile exe bin/fetch_teams_keys.dart -o "$RUNNER_TEMP/fetch_teams_keys"
+          dart compile exe tool/app_package.dart -o "$RUNNER_TEMP/app_package"
+        working-directory: packages/relay
+      - run: dart compile exe bin/teams_post_drawing.dart -o "$RUNNER_TEMP/teams_post_drawing"
+        working-directory: packages/posting
+      - run: dart pub publish --dry-run
+        working-directory: packages/vocabulary
+      - run: dart pub publish --dry-run
+        working-directory: packages/relay
+      - run: dart pub publish --dry-run
+        working-directory: packages/posting
