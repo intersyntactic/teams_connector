@@ -10,23 +10,20 @@ environment:
   sdk: ^3.13.0
 
 dependencies:
-  checked_json: ^0.6.0
-  is_annotation_shapes: ^0.8.0
-  is_conversation_vocabulary: ^0.12.0
-  is_model_vocabulary: ^0.7.0
-  is_outcome_vocabulary: ^0.4.0
+  checked_json: ^0.7.5
+  is_conversation_vocabulary: ^0.13.0
+  is_model_vocabulary: ^0.8.0
+  is_node_vocabulary: ^0.1.0
+  is_outcome_vocabulary: ^0.5.0
+  # Until is_relay 0.22.0 publishes.
   is_relay:
     git:
       url: https://github.com/intersyntactic/relay
-      ref: e0bda4b26d259ee75cbac643d4091dfd0e16ec0c
-  is_relayed_event_vocabulary:
-    git:
-      url: https://github.com/intersyntactic/relayed_event_vocabulary
-      ref: a599a352d1ff65823b8f6f23a7f2c37b211b42a4
-  is_shapes: ^0.8.0
+      ref: 495b6e2c7e1d1b63b4413c9f440d0c230e653682
+  is_relayed_event_vocabulary: ^0.11.0
   is_sign_in_vocabulary: ^0.1.4
-  is_web_address_vocabulary: ^0.3.0
-  is_web_request_vocabulary: ^0.11.0
+  is_web_address_vocabulary: ^0.4.2
+  is_web_request_vocabulary: ^0.12.0
   pointycastle: ^4.0.0
 
 dev_dependencies:
@@ -38,9 +35,7 @@ dev_dependencies:
 executables:
   teams-post-drawing: teams_post_drawing
 
-# Until is_relay 0.22 takes is_relayed_event_vocabulary ^0.11.
+# Until is_relay 0.22.0 publishes on checked_json 0.7: its branch still
+# names ^0.6.
 dependency_overrides:
-  is_relayed_event_vocabulary:
-    git:
-      url: https://github.com/intersyntactic/relayed_event_vocabulary
-      ref: a599a352d1ff65823b8f6f23a7f2c37b211b42a4
+  checked_json: ^0.7.5

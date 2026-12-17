@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:is_teams_conversation_connector/is_teams_conversation_connector.dart';
 import 'package:test/test.dart';
 

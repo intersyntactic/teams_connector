@@ -16,8 +16,8 @@ library;
 import 'dart:convert';
 
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show CutOffReply, ModelReply, ModelUsage;
-import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
+    show CutOffModelOutput, ModelOutput, ModelUsage;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 
 import 'teams_event.dart' show CardActionVerb;
 import 'teams_post_markdown.dart';
@@ -36,7 +36,7 @@ const teamsPostMaxMessages = 10;
 /// [teamsPostMaxMessages], the last closing [trajectory]. Always at least
 /// one.
 List<Map<String, Object?>> teamsPostActivities(
-  ModelReply output, {
+  ModelOutput output, {
   required TrajectoryId trajectory,
   int byteCap = teamsMessageByteCap,
 }) => drawTeamsPost(
@@ -46,7 +46,7 @@ List<Map<String, Object?>> teamsPostActivities(
     final usage? => contextFooter(usage),
     null => null,
   },
-  cutOff: output is CutOffReply,
+  cutOff: output is CutOffModelOutput,
   byteCap: byteCap,
   maxMessages: teamsPostMaxMessages,
 );

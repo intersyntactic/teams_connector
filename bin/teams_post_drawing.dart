@@ -37,7 +37,7 @@ import 'dart:io';
 import 'package:checked_json/checked_json.dart' show JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show PostContent, PostText, PostsUnderWebAddress;
-import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
 import 'package:is_teams_conversation_connector/is_teams_conversation_connector.dart';
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'

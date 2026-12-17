@@ -45,10 +45,10 @@ packages:
     dependency: "direct main"
     description:
       name: checked_json
-      sha256: "67e14860731496f3498099b7b54789dd80959a917d85cb8dbd0f00b8d90a02d2"
+      sha256: "6badb435661b299a362fac8635db279798c823c8dfbf80cdc5ead46fcdd080eb"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.0"
+    version: "0.7.5"
   cli_config:
     dependency: transitive
     description:
@@ -161,14 +161,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
-  is_annotation_shapes:
-    dependency: "direct main"
-    description:
-      name: is_annotation_shapes
-      sha256: "179d5bc5d52fbe1b1ef62368367b4d3a4be050a57542e0378069687645e1160d"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.8.0"
   is_content_id:
     dependency: "direct dev"
     description:
@@ -181,10 +173,10 @@ packages:
     dependency: "direct main"
     description:
       name: is_conversation_vocabulary
-      sha256: c4c8515412242d9490ed3d28ea661b2c14368f183f99982bc723693ddc44fbf7
+      sha256: "1da23ff270f295260ca19133548b6aab83bf1bbda109f2a7e47cc3d03ef1e286"
       url: "https://pub.dev"
     source: hosted
-    version: "0.12.0"
+    version: "0.13.0"
   is_logbook_client:
     dependency: transitive
     description:
@@ -201,42 +193,57 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.9.0"
+  is_logbook_vocabulary:
+    dependency: transitive
+    description:
+      name: is_logbook_vocabulary
+      sha256: "651f2fd21c0dc868b165ceede7846136ae3a03f8b923e532e7ab56983014cbd1"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.11.0"
   is_model_vocabulary:
     dependency: "direct main"
     description:
       name: is_model_vocabulary
-      sha256: "64e0f294fedd937dc98919e85ec249c6305d46dee1dd422321040ce7f19fd254"
+      sha256: "5dc5bcf7dc8e9181a970d841eb6337b439e56eb51944802190c9bf8f8b54b65f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.2"
+    version: "0.8.0"
+  is_node_vocabulary:
+    dependency: "direct main"
+    description:
+      name: is_node_vocabulary
+      sha256: "1b4dc782228a9224ba6cf8c6ce9ba8853cd49ace57f153b2a93c4a13ecc664d3"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0"
   is_outcome_vocabulary:
     dependency: "direct main"
     description:
       name: is_outcome_vocabulary
-      sha256: "72d028f92d7f32a7e8dcaa224fc67f874c2c357bfe68013d3eb5a839cfc59fb4"
+      sha256: "4906262e203dc02422a5b2c07e54db0c26e0a996df389678cc6f985f6f5a72eb"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.1"
+    version: "0.5.0"
   is_relay:
     dependency: "direct main"
     description:
       path: "."
-      ref: e0bda4b26d259ee75cbac643d4091dfd0e16ec0c
-      resolved-ref: e0bda4b26d259ee75cbac643d4091dfd0e16ec0c
+      ref: "495b6e2c7e1d1b63b4413c9f440d0c230e653682"
+      resolved-ref: "495b6e2c7e1d1b63b4413c9f440d0c230e653682"
       url: "https://github.com/intersyntactic/relay"
     source: git
     version: "0.22.0"
   is_relayed_event_vocabulary:
     dependency: "direct main"
     description:
-      path: "."
-      ref: a599a352d1ff65823b8f6f23a7f2c37b211b42a4
-      resolved-ref: a599a352d1ff65823b8f6f23a7f2c37b211b42a4
-      url: "https://github.com/intersyntactic/relayed_event_vocabulary"
-    source: git
+      name: is_relayed_event_vocabulary
+      sha256: "748dbc9fbec32c3808474480eeee94aa9c28febc973a48c56aba60dc7687b03b"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.11.0"
   is_shapes:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: is_shapes
       sha256: "398312b1bdd48a820a18358e87adc730769db27d0d88c9bca07bf92065ce6dd0"
@@ -255,18 +262,18 @@ packages:
     dependency: "direct main"
     description:
       name: is_web_address_vocabulary
-      sha256: ad51baece8479550ba49b313c88298319186286677278137248d3225d63664ef
+      sha256: "33a39162ed0973b2c44b7bedca3c84c1c5b7df0d029e30ecca063bd87d564f09"
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.0"
+    version: "0.4.2"
   is_web_request_vocabulary:
     dependency: "direct main"
     description:
       name: is_web_request_vocabulary
-      sha256: "5c31309faadf9bfa8b16abcd6b1a5f438f7598ba23bcd218dfe73c1a1be08746"
+      sha256: "11e4e15a6aeb62bf6d9a3a46cd5b7f4196eb746f40f0083da3a5b8423557bd81"
       url: "https://pub.dev"
     source: hosted
-    version: "0.11.0"
+    version: "0.12.0"
   json_schema:
     dependency: "direct dev"
     description:

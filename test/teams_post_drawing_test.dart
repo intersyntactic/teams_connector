@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show CutOffReply, FinishedReply, ModelUsage;
-import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
+    show CutOffModelOutput, FinishedModelOutput, ModelUsage;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:is_teams_conversation_connector/is_teams_conversation_connector.dart';
 import 'package:test/test.dart';
 
@@ -55,7 +55,7 @@ void main() {
     test('a finished reply: its text, then the footer, and Close trajectory '
         'in its menu', () {
       final [activity] = teamsPostActivities(
-        const FinishedReply(text: 'hi', usage: usage),
+        const FinishedModelOutput(text: 'hi', usage: usage),
         trajectory: trajectory,
       );
       expect(activity['type'], 'message');
@@ -74,7 +74,7 @@ void main() {
 
     test('is pressed closed with the verb the translator reads as a close', () {
       final [activity] = teamsPostActivities(
-        const FinishedReply(text: 'hi'),
+        const FinishedModelOutput(text: 'hi'),
         trajectory: trajectory,
       );
       expect(
@@ -85,7 +85,7 @@ void main() {
 
     test('a cut-off reply says so, above the footer', () {
       final [activity] = teamsPostActivities(
-        const CutOffReply(text: 'half a', usage: usage),
+        const CutOffModelOutput(text: 'half a', usage: usage),
         trajectory: trajectory,
       );
       expect(_texts(activity), [
@@ -97,7 +97,7 @@ void main() {
 
     test('no usage, no footer, but still closable', () {
       final [activity] = teamsPostActivities(
-        const FinishedReply(text: 'hi'),
+        const FinishedModelOutput(text: 'hi'),
         trajectory: trajectory,
       );
       expect(_texts(activity), ['hi']);
@@ -152,7 +152,10 @@ void main() {
     test('is split at blank lines, each part under the cap, the footer, '
         'menu and cut-off note on the last only', () {
       final paragraphs = [for (var i = 0; i < 40; i++) 'p$i ${'x' * 400}'];
-      final reply = CutOffReply(text: paragraphs.join('\n\n'), usage: usage);
+      final reply = CutOffModelOutput(
+        text: paragraphs.join('\n\n'),
+        usage: usage,
+      );
       final parts = teamsPostActivities(
         reply,
         trajectory: trajectory,
@@ -205,7 +208,7 @@ void main() {
       expect(splitToFit('', (_) => true), ['']);
       expect(
         teamsPostActivities(
-          const FinishedReply(text: ''),
+          const FinishedModelOutput(text: ''),
           trajectory: trajectory,
         ),
         hasLength(1),

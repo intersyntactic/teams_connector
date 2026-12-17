@@ -96,14 +96,16 @@ JsonObject botFrameworkKeysFileContents({
   if (fetchedAt == null || !fetchedAt.isUtc) {
     throw JsonFieldException.at(
       contents.path.named('fetchedAt'),
-      'a UTC ISO-8601 time',
+      const WantedPhrase('a UTC ISO-8601 time'),
     );
   }
   final keys = BotFrameworkKeys.parse(contents);
   if (!keys.hasKeyEndorsedForTeams) {
     throw JsonFieldException.at(
       contents.path.named('keys'),
-      'at least one RSA signing key endorsed for $teamsChannelId',
+      const WantedPhrase(
+        'at least one RSA signing key endorsed for $teamsChannelId',
+      ),
     );
   }
   return (fetchedAt: fetchedAt, keys: keys);

@@ -22,7 +22,12 @@ UserSaid? teamsSaid(TeamsMessage message) {
   };
   if (author == null || source == null) return null;
   if (text.isEmpty && quotes == null) return null;
-  return UserSaid(author: author, source: source, text: text, quotes: quotes);
+  return UserSaid(
+    author: author,
+    source: source,
+    text: ReceivedText.withBadCharactersReplaced(text),
+    quotes: quotes,
+  );
 }
 
 /// What [message] quotes, its author named when a bot and otherwise by the
@@ -35,8 +40,17 @@ Quote? _quote(TeamsMessage message, TeamsQuote q) {
   final actor = teamsActor(message.tenant, user: q.senderId);
   return Quote(
     source: quoted.source,
-    author: actor == null ? UnknownAuthor(q.senderName) : KnownAuthor(actor),
-    preview: q.preview,
+    author: switch (actor) {
+      final a? => KnownAuthor(a),
+      null => UnknownAuthor(switch (q.senderName) {
+        final name? => ReceivedText.withBadCharactersReplaced(name),
+        null => null,
+      }),
+    },
+    preview: switch (q.preview) {
+      final p? => ReceivedText.withBadCharactersReplaced(p),
+      null => null,
+    },
   );
 }
 

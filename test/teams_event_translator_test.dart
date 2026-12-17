@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
-import 'package:is_annotation_shapes/is_annotation_shapes.dart'
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show ApprovedVerdict, HeldOffVerdict;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
@@ -12,7 +12,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         PostsUnderWebAddress,
         UnknownAuthor;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart';
+import 'package:is_node_vocabulary/is_node_vocabulary.dart';
 import 'package:is_teams_conversation_connector/is_teams_conversation_connector.dart';
 import 'package:test/test.dart';
 

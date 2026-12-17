@@ -65,11 +65,14 @@ final class BotFrameworkKeys {
       if (byId.containsKey(kid)) {
         throw JsonFieldException.at(
           k.path.named('kid'),
-          'a kid no other key has',
+          const WantedPhrase('a kid no other key has'),
         );
       }
       byId[kid] = BotFrameworkKey(
-        RSAPublicKey(_unsigned(k, 'n'), _unsigned(k, 'e')),
+        RSAPublicKey(
+          _unsigned(k.string('n'), k.path.named('n')),
+          _unsigned(k.string('e'), k.path.named('e')),
+        ),
         (k.stringsOrNull('endorsements') ?? const []).toSet(),
       );
     }
@@ -77,17 +80,17 @@ final class BotFrameworkKeys {
   }
 }
 
-/// The base64url field [name] of [k] as an unsigned big-endian integer, the
-/// way a JWK writes an RSA modulus and exponent.
-BigInt _unsigned(JsonObject k, String name) {
+/// The base64url [text] read at [at] as an unsigned big-endian integer,
+/// the way a JWK writes an RSA modulus and exponent.
+BigInt _unsigned(String text, FieldPath at) {
   final Uint8List bytes;
   try {
-    bytes = base64Url.decode(base64Url.normalize(k.string(name)));
+    bytes = base64Url.decode(base64Url.normalize(text));
   } on FormatException {
-    throw JsonFieldException.at(k.path.named(name), 'base64url');
+    throw JsonFieldException.at(at, const WantedPhrase('base64url'));
   }
   if (bytes.isEmpty) {
-    throw JsonFieldException.at(k.path.named(name), 'a non-empty integer');
+    throw JsonFieldException.at(at, const WantedPhrase('a non-empty integer'));
   }
   return bytes.fold(BigInt.zero, (n, b) => (n << 8) | BigInt.from(b));
 }

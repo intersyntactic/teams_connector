@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart';
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart';
-import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:is_teams_conversation_connector/is_teams_conversation_connector.dart';
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart';
 import 'package:test/test.dart';
@@ -89,6 +89,39 @@ void main() {
       expect(requests, hasLength(teamsPostMaxMessages));
       expect(requests.last.body!.text, contains('(reply cut off)'));
     });
+  });
+
+  group('draw refuses a post asked to carry', () {
+    for (final (what, bad) in [
+      ('a noncharacter', 'a\uFDD0b'),
+      ('a lone surrogate', 'a\uD800b'),
+    ]) {
+      test('$what in its text, naming the part and not the text', () {
+        expect(
+          () => writer.draw(to, trajectory, content(bad)),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => '${e.message}',
+              'message',
+              allOf(contains('post text'), isNot(contains(bad))),
+            ),
+          ),
+        );
+      });
+
+      test('$what in its footer', () {
+        expect(
+          () => writer.draw(to, trajectory, content('fine', footer: bad)),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => '${e.message}',
+              'message',
+              contains('post footer'),
+            ),
+          ),
+        );
+      });
+    }
   });
 
   group('readingRule', () {

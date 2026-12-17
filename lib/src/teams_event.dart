@@ -1,5 +1,5 @@
 import 'package:checked_json/checked_json.dart';
-import 'package:is_shapes/is_shapes.dart';
+import 'package:is_node_vocabulary/is_node_vocabulary.dart';
 
 import 'teams_ids.dart';
 
@@ -268,8 +268,8 @@ sealed class TeamsEvent {
         fromAadObjectId: fromAadObjectId,
         channel: channel,
         team: team,
-        added: _users(p, 'added'),
-        removed: _users(p, 'removed'),
+        added: _users(p.stringsOrNull('added'), 'added'),
+        removed: _users(p.stringsOrNull('removed'), 'removed'),
       ),
       _Kind.installationUpdate => TeamsInstallationUpdate(
         conversation: conversation,
@@ -344,8 +344,8 @@ T _required<T extends Object>(T? value, String field) =>
 TeamsUserId? _userOrNull(String? s, String field) =>
     s == null ? null : _required(TeamsUserId.parse(s), field);
 
-List<TeamsUserId> _users(JsonObject p, String field) => [
-  for (final s in p.stringsOrNull(field) ?? const <String>[])
+List<TeamsUserId> _users(List<String>? ids, String field) => [
+  for (final s in ids ?? const <String>[])
     _required(TeamsUserId.parse(s), field),
 ];
 

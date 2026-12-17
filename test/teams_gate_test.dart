@@ -692,6 +692,21 @@ void main() {
       refused(_gate(none), TeamsRefusal.tenantNotAllowed);
     });
 
+    for (final (how, written) in [
+      ('raw', 'a\uFDD0b'),
+      ('escaped', r'a\ufdd0b'),
+    ]) {
+      test('a text holding a noncharacter, $how, is taken with U+FFFD in '
+          'its place', () {
+        final json = jsonEncode(message(text: 'TEXT'))
+            .replaceFirst('TEXT', written);
+        final text = (_event(
+          _gate(message(), body: utf8.encode(json)),
+        ) as TeamsMessage).text!;
+        expect(text, 'a\uFFFDb');
+      });
+    }
+
     test('a text holding bytes that are not UTF-8 is taken, each bad '
         'sequence as U+FFFD', () {
       final good = utf8.encode(jsonEncode(message(text: 'aXb')));

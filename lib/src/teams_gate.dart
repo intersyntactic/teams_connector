@@ -37,7 +37,7 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:is_relay/is_relay.dart' show RefusalStatus;
-import 'package:is_shapes/is_shapes.dart' show TrajectoryId;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:pointycastle/api.dart';
 import 'package:pointycastle/asymmetric/api.dart';
 import 'package:pointycastle/digests/sha256.dart';
@@ -354,9 +354,12 @@ TeamsGateDecision teamsGateBody({
 }) {
   final JsonObject activity;
   try {
-    // A message received has already happened, so bytes that aren't UTF-8,
-    // such as a lone surrogate, are kept as U+FFFD rather than refused.
-    activity = JsonObject.decode(utf8.decode(body, allowMalformed: true));
+    // A message received has already happened, so it is kept with U+FFFD
+    // in place of each character JSON can't hold: bytes that aren't UTF-8,
+    // and a lone surrogate or noncharacter, raw or escaped.
+    activity = JsonObject.decodeReplacingNonInterchangeCharacters(
+      utf8.decode(body, allowMalformed: true),
+    );
   } on FormatException {
     return const TeamsActivityRefused(TeamsRefusal.bodyNotJson);
   }
@@ -484,8 +487,8 @@ TeamsActivityTaken? _project(
   // Read only by the invokes, whose value is an object; any other
   // activity may carry a value of any type, and it is never read.
   JsonObject? value() => a.objectOrNull('value');
-  List<TeamsUserId> members(String k) => [
-    for (final m in a.objectsOrNull(k) ?? const <JsonObject>[])
+  List<TeamsUserId> members(List<JsonObject>? accounts) => [
+    for (final m in accounts ?? const <JsonObject>[])
       _formed(TeamsUserId.parse(m.string('id'))),
   ];
 
@@ -565,8 +568,8 @@ TeamsActivityTaken? _project(
       bot: bot,
       channel: channel,
       team: team,
-      added: members('membersAdded'),
-      removed: members('membersRemoved'),
+      added: members(a.objectsOrNull('membersAdded')),
+      removed: members(a.objectsOrNull('membersRemoved')),
     ),
   );
 
