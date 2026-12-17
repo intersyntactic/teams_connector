@@ -7,10 +7,24 @@ import 'package:test/test.dart';
 
 import 'support/fixtures.dart';
 
-final _dialog = teamsDialog(
-  title: 'Call settings',
-  card: JsonObject.of({'type': 'AdaptiveCard', 'version': '1.5'}),
-);
+/// A dialog declaring two inputs, one nested in a container, as a card's
+/// inputs may be.
+final _dialogCard = JsonObject.of({
+  'type': 'AdaptiveCard',
+  'version': '1.5',
+  'body': [
+    {'type': 'Input.ChoiceSet', 'id': 'model'},
+    {
+      'type': 'Container',
+      'items': [
+        {'type': 'TextBlock', 'id': 'heading', 'text': 'Effort'},
+        {'type': 'Input.ChoiceSet', 'id': 'effort'},
+      ],
+    },
+  ],
+});
+
+final _dialog = TeamsDialog.of(title: 'Call settings', card: _dialogCard);
 
 void main() {
   setUpAll(setUpKeys);
@@ -99,7 +113,7 @@ void main() {
             'title': 'Call settings',
             'card': {
               'contentType': 'application/vnd.microsoft.card.adaptive',
-              'content': {'type': 'AdaptiveCard', 'version': '1.5'},
+              'content': _dialogCard.asUncheckedMap(),
             },
           },
         },
@@ -123,6 +137,32 @@ void main() {
         TeamsMessageRef.of('a:1personal', '1730881000000'),
       );
       expect(submitted.entered, {'model': 'opus', 'effort': 'high'});
+    });
+
+    test('call settings submitted keeps only the inputs the dialog declares: '
+        'any other field is the sender\'s', () {
+      final action = _messageAction('composeExtension/submitAction');
+      (action['value']! as Map<String, Object?>)['data'] = {
+        'model': 'opus',
+        'heading': 'not an input',
+        'authentication': {'token': 'a-token'},
+        'a-key-the-sender-chose': 42,
+      };
+      final submitted = _event(_gate(action)) as TeamsMessageActionSubmit;
+      expect(submitted.entered, {'model': 'opus'});
+    });
+
+    test('call settings submitted with no dialog configured keeps nothing', () {
+      final submitted = _event(
+        _gate(
+          _messageAction('composeExtension/submitAction'),
+          spec: TeamsSourceSpec(
+            botAppIds: {appBot},
+            tenants: TenantsTaken.only({tenant})!,
+          ),
+        ),
+      ) as TeamsMessageActionSubmit;
+      expect(submitted.entered, isEmpty);
     });
 
     test('a card action, responded to with the acknowledgement', () {
@@ -785,7 +825,7 @@ void main() {
         }
       });
 
-      test('a dialog value that no input submits', () {
+      test('a declared input holding a value no input submits', () {
         for (final nested in [
           {'token': 'a-token'},
           ['a-listed-token'],
@@ -793,8 +833,7 @@ void main() {
         ]) {
           final action = _messageAction('composeExtension/submitAction');
           (action['value']! as Map<String, Object?>)['data'] = {
-            'model': 'opus',
-            'authentication': nested,
+            'model': nested,
           };
           malformed(action);
         }

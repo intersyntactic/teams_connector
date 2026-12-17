@@ -155,7 +155,16 @@ List<int> projectedBytes(Map<String, Object?> activity) {
     spec: TeamsSourceSpec(
       botAppIds: {appBot, otherBot},
       tenants: TenantsTaken.anyTenant,
-      callSettingsDialog: JsonObject.of({'task': 'test dialog'}),
+      callSettingsDialog: TeamsDialog.of(
+        title: 'Call settings',
+        card: JsonObject.of({
+          'type': 'AdaptiveCard',
+          'body': [
+            {'type': 'Input.ChoiceSet', 'id': 'model'},
+            {'type': 'Input.ChoiceSet', 'id': 'effort'},
+          ],
+        }),
+      ),
     ),
     keys: keys,
     headers: {'Authorization': 'Bearer ${signedToken(claims: claims)}'},

@@ -149,7 +149,7 @@ Future<void> main() async {
         botAppIds: botAppIds,
         tenants: tenants,
         callSettingsDialog: switch (settingsCard) {
-          final card? => teamsDialog(title: 'Call settings', card: card),
+          final card? => TeamsDialog.of(title: 'Call settings', card: card),
           null => null,
         },
       ),

@@ -78,7 +78,7 @@ void main() {
   late List<String> logged;
   late BotFrameworkKeysFromFile keys;
 
-  final dialog = teamsDialog(
+  final dialog = TeamsDialog.of(
     title: 'Call settings',
     card: JsonObject.of({'type': 'AdaptiveCard', 'version': '1.5'}),
   );
@@ -181,7 +181,7 @@ void main() {
   test('answers call settings opened with the dialog once recorded', () async {
     final (status, body, _) = await post(openSettings);
     expect(status, 200);
-    expect(jsonDecode(body), dialog.asUncheckedMap());
+    expect(jsonDecode(body), dialog.response.asUncheckedMap());
     expect(logbook.recorded, hasLength(1));
   });
 

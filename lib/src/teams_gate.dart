@@ -189,27 +189,62 @@ final class TeamsSourceSpec {
   /// is edited to say whether it closed.
   final String closeAcknowledgement;
 
-  /// The response that opens the call settings dialog, as [teamsDialog]
-  /// makes it. With none, opening call settings is refused.
-  final JsonObject? callSettingsDialog;
+  /// The call settings dialog. With none, opening call settings is
+  /// refused, and a submission of it keeps no values.
+  final TeamsDialog? callSettingsDialog;
 }
 
-/// The response to a `composeExtension/fetchTask` that opens [card], an
-/// Adaptive Card, as a dialog titled [title]. Its submission arrives as a
-/// `composeExtension/submitAction`, read as a [TeamsMessageActionSubmit].
-JsonObject teamsDialog({required String title, required JsonObject card}) =>
-    JsonObject.of({
-      'task': {
-        'type': 'continue',
-        'value': {
-          'title': title,
-          'card': {
-            'contentType': 'application/vnd.microsoft.card.adaptive',
-            'content': card.asUncheckedMap(),
+/// A dialog the relay opens: the response that opens it, and the ids of the
+/// inputs its card declares, which are the only values a submission of it
+/// keeps. A client sends a submission's data back itself, so any other
+/// field in it is one the sender chose.
+final class TeamsDialog {
+  TeamsDialog._(this.response, this.inputIds);
+
+  /// [card], an Adaptive Card, opened as a dialog titled [title], in answer
+  /// to a `composeExtension/fetchTask`. Its submission arrives as a
+  /// `composeExtension/submitAction`, read as a [TeamsMessageActionSubmit].
+  factory TeamsDialog.of({required String title, required JsonObject card}) =>
+      TeamsDialog._(
+        JsonObject.of({
+          'task': {
+            'type': 'continue',
+            'value': {
+              'title': title,
+              'card': {
+                'contentType': 'application/vnd.microsoft.card.adaptive',
+                'content': card.asUncheckedMap(),
+              },
+            },
           },
-        },
-      },
-    });
+        }),
+        Set.unmodifiable(_inputIds(card)),
+      );
+
+  /// The response that opens the dialog.
+  final JsonObject response;
+
+  /// The `id` of every `Input.*` element in the card, wherever it nests.
+  final Set<String> inputIds;
+}
+
+/// The ids of the `Input.*` elements in [element] and everything inside it.
+Iterable<String> _inputIds(JsonObject element) sync* {
+  if ((element.stringOrNull('type'), element.stringOrNull('id'))
+      case (final type?, final id?)
+      // wire-ok: Adaptive Card element types, read once here.
+      when type.startsWith('Input.')) {
+    yield id;
+  }
+  for (final key in element.keys) {
+    for (final child in switch (element.raw(key)) {
+      final List<Object?> items => items,
+      final value => [value],
+    }) {
+      if (JsonObject.parse(child) case final inner?) yield* _inputIds(inner);
+    }
+  }
+}
 
 /// [press] taken, answered with the acknowledgement for its verb.
 TeamsActivityTaken _cardActionTaken(
@@ -319,7 +354,9 @@ TeamsGateDecision teamsGateBody({
 }) {
   final JsonObject activity;
   try {
-    activity = JsonObject.decode(utf8.decode(body));
+    // A message received has already happened, so bytes that aren't UTF-8,
+    // such as a lone surrogate, are kept as U+FFFD rather than refused.
+    activity = JsonObject.decode(utf8.decode(body, allowMalformed: true));
   } on FormatException {
     return const TeamsActivityRefused(TeamsRefusal.bodyNotJson);
   }
@@ -508,7 +545,10 @@ TeamsActivityTaken? _project(
           team: team,
           command: command,
           message: _messageActedOn(value()),
-          entered: _entered(value()?.objectOrNull('data')),
+          entered: _entered(
+            value()?.objectOrNull('data'),
+            spec.callSettingsDialog?.inputIds ?? const {},
+          ),
         ),
       );
 
@@ -620,7 +660,7 @@ TeamsActivityTaken? _project(
           command: TeamsMessageAction.callSettings,
           message: _messageActedOn(value()),
         ),
-        response: dialog,
+        response: dialog.response,
       ),
       _ => null,
     },
@@ -640,17 +680,19 @@ TeamsActivityTaken? _project(
 T _formed<T extends Object>(T? read) =>
     read ?? (throw const FormatException('a part is not in its form'));
 
-/// What a dialog's inputs held, by input id, each as text: a number or a
-/// toggle is kept as the text it would show. No input submits a nested
-/// object or list, so one is malformed.
-Map<String, String> _entered(JsonObject? data) => {
-  for (final k in data?.keys ?? const <String>[])
-    k: _formed(switch (data?.raw(k)) {
-      final String s => s,
-      final num n => '$n',
-      final bool b => '$b',
-      _ => null,
-    }),
+/// What the inputs [inputIds] held in a dialog's submitted [data], by input
+/// id, each as text: a number or a toggle is kept as the text it would show.
+/// Any other field in [data] is the sender's, and dropped. No input submits
+/// a nested object or list, so one is malformed.
+Map<String, String> _entered(JsonObject? data, Set<String> inputIds) => {
+  for (final k in inputIds)
+    if (data?.has(k) ?? false)
+      k: _formed(switch (data?.raw(k)) {
+        final String s => s,
+        final num n => '$n',
+        final bool b => '$b',
+        _ => null,
+      }),
 };
 
 /// The id of the message a message action was opened on.
