@@ -276,6 +276,14 @@ void main() {
       expect(r.node.quotes!.source.value, 'a:1personal|act-1');
     });
 
+    test('unclosed quote tags take linear time to strip', () {
+      final text = '<quoted ' * 20000;
+      final clock = Stopwatch()..start();
+      final [r] = translateEach([message(id: 'act-2', text: text)]);
+      expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
+      expect((r as MessageSaid).node.text.text, text.trim());
+    });
+
     test('quoting a bot names the bot, which needs nothing learnt first', () {
       final [r] = translateEach([
         {

@@ -54,8 +54,9 @@ Quote? _quote(TeamsMessage message, TeamsQuote q) {
   );
 }
 
-/// Text without Teams' `<at>…</at>` mentions and quote tags.
+/// Text without Teams' `<at>…</at>` mentions and quote tags. Neither
+/// pattern scans past a `<`, so each takes time linear in the text.
 String _plain(String text) => text
     .replaceAll(RegExp(r'<at>[^<]*</at>'), '')
-    .replaceAll(RegExp(r'<quoted[^>]*/>'), '')
+    .replaceAll(RegExp(r'<quoted[^<>]*/>'), '')
     .trim();
