@@ -7,7 +7,7 @@
 /// own, and everything else stays TextBlock markdown, as the model wrote it.
 library;
 
-import 'teams_post_drawing.dart' show splitToFit;
+import 'fitting_runs.dart';
 
 /// One block of a post, in the order the post has them.
 sealed class PostMarkdownBlock {
@@ -16,9 +16,10 @@ sealed class PostMarkdownBlock {
   /// The card element that draws this block.
   Map<String, Object?> get cardElement;
 
-  /// This block cut into blocks of its own kind that each [fits], in order.
-  /// Each piece is cut as [splitToFit] cuts text.
-  List<PostMarkdownBlock> splitToFit(
+  /// This block cut into blocks of its own kind that each [fits], in order,
+  /// each made only when it is asked for. Text is cut as
+  /// [splitTextToFitLazily] cuts it.
+  Iterable<PostMarkdownBlock> splitToFit(
     bool Function(PostMarkdownBlock piece) fits,
   );
 }
@@ -33,12 +34,12 @@ final class ProseBlock extends PostMarkdownBlock {
   Map<String, Object?> get cardElement => _textBlock(text);
 
   @override
-  List<PostMarkdownBlock> splitToFit(
+  Iterable<PostMarkdownBlock> splitToFit(
     bool Function(PostMarkdownBlock piece) fits,
-  ) => [
-    for (final part in _splitText(text, (s) => fits(ProseBlock(s))))
-      ProseBlock(part),
-  ];
+  ) => splitTextToFitLazily(
+    text,
+    (s) => fits(ProseBlock(s)),
+  ).map(ProseBlock.new);
 }
 
 /// A `#` heading, drawn larger and bold by its [level], 1 to 6.
@@ -60,12 +61,12 @@ final class HeadingBlock extends PostMarkdownBlock {
   };
 
   @override
-  List<PostMarkdownBlock> splitToFit(
+  Iterable<PostMarkdownBlock> splitToFit(
     bool Function(PostMarkdownBlock piece) fits,
-  ) => [
-    for (final part in _splitText(text, (s) => fits(HeadingBlock(level, s))))
-      HeadingBlock(level, part),
-  ];
+  ) => splitTextToFitLazily(
+    text,
+    (s) => fits(HeadingBlock(level, s)),
+  ).map((part) => HeadingBlock(level, part));
 }
 
 /// A fenced code block, drawn as Teams' CodeBlock, which Teams desktop and
@@ -94,28 +95,29 @@ final class FencedCodeBlock extends PostMarkdownBlock {
   /// are the code again. A line too long for a message alone is cut
   /// between characters, and shows as broken across blocks.
   @override
-  List<PostMarkdownBlock> splitToFit(
+  Iterable<PostMarkdownBlock> splitToFit(
     bool Function(PostMarkdownBlock piece) fits,
-  ) {
+  ) sync* {
     bool codeFits(String code) => fits(FencedCodeBlock(code, language));
-    final runs = <String>[];
-    String? run;
-    for (final line in code.split('\n')) {
-      final joined = run == null ? line : '$run\n$line';
-      if (codeFits(joined)) {
-        run = joined;
+    final lines = code.split('\n');
+    String joined(int from, int end) => lines.sublist(from, end).join('\n');
+    var start = 0;
+    while (start < lines.length) {
+      final from = start;
+      if (!codeFits(lines[from])) {
+        for (final part in splitTextToFitLazily(lines[from], codeFits)) {
+          yield FencedCodeBlock(part, language);
+        }
+        start++;
         continue;
       }
-      if (run != null) runs.add(run);
-      if (codeFits(line)) {
-        run = line;
-      } else {
-        runs.addAll(_splitText(line, codeFits));
-        run = null;
-      }
+      final end = endOfLongestRunThatFits(
+        from,
+        (end) => end <= lines.length && codeFits(joined(from, end)),
+      );
+      yield FencedCodeBlock(joined(from, end), language);
+      start = end;
     }
-    if (run != null) runs.add(run);
-    return [for (final run in runs) FencedCodeBlock(run, language)];
   }
 }
 
@@ -163,28 +165,32 @@ final class TableBlock extends PostMarkdownBlock {
 
   /// Its rows across tables that each [fits], each with the header. A table
   /// that can't keep that shape, a header or one row too big for any
-  /// message, is drawn as its [source] instead, cut as prose.
+  /// message, is drawn as its [source] instead, cut as prose. Which of the
+  /// two it is is settled for the whole table before the first piece.
   @override
-  List<PostMarkdownBlock> splitToFit(
+  Iterable<PostMarkdownBlock> splitToFit(
     bool Function(PostMarkdownBlock piece) fits,
-  ) {
+  ) sync* {
     TableBlock of(List<TableRowAsWritten> rows) =>
         TableBlock(header, delimiterLine, rows);
-    final asProse = ProseBlock(source);
-    if (!fits(of(const []))) return asProse.splitToFit(fits);
-    final pieces = <PostMarkdownBlock>[];
-    var run = <TableRowAsWritten>[];
-    for (final row in rows) {
-      if (fits(of([...run, row]))) {
-        run = [...run, row];
-        continue;
-      }
-      if (!fits(of([row]))) return asProse.splitToFit(fits);
-      pieces.add(of(run));
-      run = [row];
+    if (!fits(of(const [])) || rows.any((row) => !fits(of([row])))) {
+      yield* ProseBlock(source).splitToFit(fits);
+      return;
     }
-    pieces.add(of(run));
-    return pieces;
+    if (rows.isEmpty) {
+      yield of(const []);
+      return;
+    }
+    var start = 0;
+    while (start < rows.length) {
+      final from = start;
+      final end = endOfLongestRunThatFits(
+        from,
+        (end) => end <= rows.length && fits(of(rows.sublist(from, end))),
+      );
+      yield of(rows.sublist(from, end));
+      start = end;
+    }
   }
 }
 
@@ -206,12 +212,12 @@ final class QuoteBlock extends PostMarkdownBlock {
   };
 
   @override
-  List<PostMarkdownBlock> splitToFit(
+  Iterable<PostMarkdownBlock> splitToFit(
     bool Function(PostMarkdownBlock piece) fits,
-  ) => [
-    for (final part in _splitText(text, (s) => fits(QuoteBlock(s))))
-      QuoteBlock(part),
-  ];
+  ) => splitTextToFitLazily(
+    text,
+    (s) => fits(QuoteBlock(s)),
+  ).map(QuoteBlock.new);
 }
 
 /// The languages Teams' CodeBlock highlights, as its docs spell them, and
@@ -456,11 +462,6 @@ List<String> _trimBlankLines(List<String> lines) {
   }
   return lines.sublist(start, end);
 }
-
-// Inside a block, `splitToFit` names the block's own method, so the
-// top-level one is reached through this.
-List<String> _splitText(String text, bool Function(String) fits) =>
-    splitToFit(text, fits);
 
 Map<String, Object?> _textBlock(String text) => {
   'type': 'TextBlock',

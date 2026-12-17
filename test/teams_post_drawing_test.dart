@@ -149,6 +149,46 @@ void main() {
   });
 
   group('a long reply', () {
+    test('of 64 KB of one-character lines is drawn in linear time', () {
+      final clock = Stopwatch()..start();
+      final messages = drawTeamsPost(
+        'a\n' * (32 << 10),
+        trajectory: trajectory,
+        maxMessages: 10,
+      );
+      expect(clock.elapsed, lessThan(const Duration(seconds: 3)));
+      expect(messages, isNotEmpty);
+    });
+
+    test('is cut only a little past the last message drawn, so a character '
+        'no message could hold, further on, is never reached', () {
+      // Room for a card holding "a" and no more: a NUL, escaped as six
+      // bytes, can't fit in any message.
+      final byteCap = utf8
+          .encode(
+            jsonEncode(
+              drawTeamsPost('a', trajectory: trajectory, cutOff: true).single,
+            ),
+          )
+          .length;
+      final drawn = drawTeamsPost(
+        'a\n\na\n\na\n\na\n\n\u0000',
+        trajectory: trajectory,
+        byteCap: byteCap,
+        maxMessages: 2,
+      );
+      expect(drawn, hasLength(2));
+      expect(
+        () => drawTeamsPost(
+          'a\n\n\u0000',
+          trajectory: trajectory,
+          byteCap: byteCap,
+          maxMessages: 2,
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('is split at blank lines, each part under the cap, the footer, '
         'menu and cut-off note on the last only', () {
       final paragraphs = [for (var i = 0; i < 40; i++) 'p$i ${'x' * 400}'];

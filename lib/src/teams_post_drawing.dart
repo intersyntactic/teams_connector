@@ -19,6 +19,7 @@ import 'package:is_model_vocabulary/is_model_vocabulary.dart'
     show CutOffModelOutput, ModelOutput, ModelUsage;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 
+import 'fitting_runs.dart';
 import 'teams_event.dart' show CardActionVerb;
 import 'teams_post_markdown.dart';
 
@@ -59,7 +60,8 @@ List<Map<String, Object?>> teamsPostActivities(
 ///
 /// Throws an [ArgumentError] when [maxMessages] is below one, or when
 /// [byteCap] can't hold the card with [footer] and a piece cut down to one
-/// character.
+/// character, in the part of the post it cuts: the messages drawn and a
+/// little past the last of them, which a post cut off never goes beyond.
 List<Map<String, Object?>> drawTeamsPost(
   String text, {
   required TrajectoryId trajectory,
@@ -72,38 +74,48 @@ List<Map<String, Object?>> drawTeamsPost(
     throw ArgumentError.value(maxMessages, 'maxMessages', 'is below one');
   }
   bool fitsAsLast(List<PostMarkdownBlock> body, {required bool cut}) =>
-      utf8
-          .encode(
-            jsonEncode(
-              _activity(body, closes: trajectory, cutOff: cut, footer: footer),
-            ),
-          )
-          .length <=
-      byteCap;
+      _encodesWithin(
+        _activity(body, closes: trajectory, cutOff: cut, footer: footer),
+        byteCap,
+      );
   // Every message is weighed as the last would be, footer and all, and with
   // the cut-off note whenever the post could be cut, so one that fits
   // stays fitting wherever it lands, the last place included.
   final weighCut = cutOff || maxMessages != null;
   bool fits(PostMarkdownBlock block) => fitsAsLast([block], cut: weighCut);
-  final pieces = [
-    for (final block in postMarkdownBlocks(text))
-      ...(fits(block) ? [block] : block.splitToFit(fits)),
-  ];
-  var messages = <List<PostMarkdownBlock>>[];
-  var body = <PostMarkdownBlock>[];
-  for (final piece in pieces) {
-    if (body.isNotEmpty && !fitsAsLast([...body, piece], cut: weighCut)) {
-      messages.add(body);
-      body = [];
+  // Pieces are cut only as messages need them, so of a long post past
+  // maxMessages only the few pieces that end the last message are cut.
+  final unread = postMarkdownBlocks(text)
+      .expand((block) => fits(block) ? [block] : block.splitToFit(fits))
+      .iterator;
+  final pieces = <PostMarkdownBlock>[];
+  bool cutAtLeast(int count) {
+    while (pieces.length < count && unread.moveNext()) {
+      pieces.add(unread.current);
     }
-    body.add(piece);
+    return pieces.length >= count;
   }
-  messages.add(body);
+
+  final messages = <List<PostMarkdownBlock>>[];
   var cut = cutOff;
-  if (maxMessages != null && messages.length > maxMessages) {
-    cut = true;
-    messages = messages.sublist(0, maxMessages);
+  var start = 0;
+  while (cutAtLeast(start + 1)) {
+    // A piece left over once maxMessages are full is a message too many.
+    if (maxMessages != null && messages.length == maxMessages) {
+      cut = true;
+      break;
+    }
+    final from = start;
+    final end = endOfLongestRunThatFits(
+      from,
+      (end) =>
+          cutAtLeast(end) &&
+          fitsAsLast(pieces.sublist(from, end), cut: weighCut),
+    );
+    messages.add(pieces.sublist(from, end));
+    start = end;
   }
+  if (messages.isEmpty) messages.add(const []);
   return [
     for (var i = 0; i < messages.length; i++)
       i == messages.length - 1
@@ -169,72 +181,48 @@ String tokenCount(int tokens) {
 /// does, else at a line break, else between characters, never inside one.
 /// One part when [text] fits whole, empty or not. Throws an
 /// [ArgumentError] when a part would have to be less than one character.
-List<String> splitToFit(String text, bool Function(String part) fits) {
-  if (fits(text)) return [text];
-  final parts = <String>[];
-  for (final paragraph in _pack(text.split('\n\n'), '\n\n', fits)) {
-    if (fits(paragraph)) {
-      parts.add(paragraph);
-      continue;
-    }
-    for (final line in _pack(paragraph.split('\n'), '\n', fits)) {
-      parts.addAll(fits(line) ? [line] : _byCharacters(line, fits));
-    }
+List<String> splitToFit(String text, bool Function(String part) fits) =>
+    splitTextToFitLazily(text, fits).toList();
+
+/// Whether [json] encodes to [byteCap] bytes of UTF-8 or fewer, the same
+/// bytes `utf8.encode(jsonEncode(json))` gives. Encoding stops at the first
+/// chunk past [byteCap], so refusing a card far too big costs no more than
+/// refusing one just too big.
+bool _encodesWithin(Object? json, int byteCap) {
+  final encoding = JsonUtf8Encoder().startChunkedConversion(
+    _ByteCounter(byteCap),
+  );
+  try {
+    encoding
+      ..add(json)
+      ..close();
+  } on _PastByteCap {
+    return false;
   }
-  return parts;
+  return true;
 }
 
-/// [pieces] joined by [separator] into as few runs as [fits] allows. A
-/// piece too big on its own is its own run, left for the caller to cut.
-List<String> _pack(
-  List<String> pieces,
-  String separator,
-  bool Function(String) fits,
-) {
-  final runs = <String>[];
-  String? run;
-  for (final piece in pieces) {
-    final joined = run == null ? piece : '$run$separator$piece';
-    if (fits(joined)) {
-      run = joined;
-    } else {
-      if (run != null) runs.add(run);
-      run = piece;
-    }
+/// Counts the bytes it is given, and throws [_PastByteCap] once they pass
+/// [byteCap].
+final class _ByteCounter implements Sink<List<int>> {
+  _ByteCounter(this.byteCap);
+
+  final int byteCap;
+  var _count = 0;
+
+  @override
+  void add(List<int> chunk) {
+    _count += chunk.length;
+    if (_count > byteCap) throw const _PastByteCap();
   }
-  if (run != null) runs.add(run);
-  return runs;
+
+  @override
+  void close() {}
 }
 
-/// [line] cut between characters into the longest runs that [fits]. A
-/// character is a Unicode code point, so no cut lands inside one.
-List<String> _byCharacters(String line, bool Function(String) fits) {
-  final characters = line.runes.toList();
-  final runs = <String>[];
-  var start = 0;
-  while (start < characters.length) {
-    // The longest run from start that fits, found by halving.
-    var low = start + 1, high = characters.length;
-    while (low < high) {
-      final mid = (low + high + 1) ~/ 2;
-      if (fits(String.fromCharCodes(characters, start, mid))) {
-        low = mid;
-      } else {
-        high = mid - 1;
-      }
-    }
-    final run = String.fromCharCodes(characters, start, low);
-    if (!fits(run)) {
-      throw ArgumentError.value(
-        run,
-        'fits',
-        'refuses even one character, so nothing can be cut to fit it',
-      );
-    }
-    runs.add(run);
-    start = low;
-  }
-  return runs;
+/// Thrown by [_ByteCounter] to stop an encoding that has passed its cap.
+final class _PastByteCap implements Exception {
+  const _PastByteCap();
 }
 
 /// One message: an Adaptive Card 1.5, the shape that rendered in every

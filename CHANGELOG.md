@@ -51,6 +51,14 @@ versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
 - Quote tags in received text, and closing `#`s on a post's heading, are
   stripped in time linear in the text. A run of unclosed `<quoted` tags,
   or a heading holding a long run of spaces, took quadratic time.
+- Drawing a long post takes time about linear in the messages drawn. A
+  post was packed into messages one piece at a time, encoding the whole
+  card for each piece: 256 KB of one-character lines took minutes. Each
+  run that fits is now found by doubling then halving, a card is weighed
+  only until it passes the cap, and pieces are cut only as messages need
+  them. The messages drawn are the same bytes as before. One difference:
+  a post cut off at `maxMessages` no longer throws for a character no
+  message could hold that lies beyond the part it cuts.
 - `teamsRecordedProjectionVersion` is gone.
 - Dependencies, all hosted and the newest of each: `checked_json` ^0.7.5,
   `is_conversation_vocabulary` ^0.13.0, `is_model_vocabulary` ^0.8.0,
