@@ -5,14 +5,14 @@
 ///     teams-post-drawing \
 ///         --post-endpoint '{"origin":"https://smba.trafficmanager.net",
 ///                     "pathPrefix":"/amer/v3/conversations/<id>/"}' \
-///         --sign-in cam-teams --trajectory <64 hex> \
+///         --account cam-teams --trajectory <64 hex> \
 ///         [--turn 2 --step 6] [--context-tokens 152000] \
 ///         [--context-window 200000]
 ///
 /// reads the post's text, UTF-8, on stdin, and prints the requests as one
 /// JSON array of is_web_request_vocabulary's encodeProposedRequest, in
 /// posting order, on stdout.
-/// The requests are [TeamsPostRequests]' with the sign-in set, as the
+/// The requests are [TeamsPostRequests]' with the account set, as the
 /// airlock will set it once it sends posts itself; until then this
 /// program is how a Teams post goes out.
 /// The post endpoint is the AddressPrefix the logbook recorded
@@ -38,7 +38,7 @@ import 'package:checked_json/checked_json.dart' show JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show PostContent, PostText, PostsUnderWebAddress;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
-import 'package:is_sign_in_vocabulary/is_sign_in_vocabulary.dart' show SignIn;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_teams_posting/is_teams_posting.dart';
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show AddressPrefix, decodeAddressPrefix;
@@ -46,7 +46,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show BodyToKeep, ProposedRequest, encodeProposedRequest;
 
 const usage =
-    'usage: teams-post-drawing --post-endpoint JSON --sign-in NAME '
+    'usage: teams-post-drawing --post-endpoint JSON --account NAME '
     '--trajectory HEX [--turn N --step N] [--context-tokens N] '
     '[--context-window N] < text';
 
@@ -63,7 +63,7 @@ Future<int> run(
   final options = <String, String>{};
   const known = {
     '--post-endpoint',
-    '--sign-in',
+    '--account',
     '--trajectory',
     '--turn',
     '--step',
@@ -93,10 +93,10 @@ Future<int> run(
     err.writeln('teams-post-drawing: --post-endpoint: ${e.message}\n$usage');
     return 64;
   }
-  final signIn = SignIn.parse(options['--sign-in'] ?? '');
-  if (signIn == null) {
+  final account = Account.parse(options['--account'] ?? '');
+  if (account == null) {
     err.writeln(
-      'teams-post-drawing: --sign-in is needed and must parse\n$usage',
+      'teams-post-drawing: --account is needed and must parse\n$usage',
     );
     return 64;
   }
@@ -165,7 +165,7 @@ Future<int> run(
             r.method.changing ??
             (throw StateError('a post request is a ${r.method}')),
         path: r.path,
-        signIn: signIn,
+        account: account,
         body: r.body,
         keep: BodyToKeep.none,
       ),

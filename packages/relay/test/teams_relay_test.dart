@@ -7,7 +7,7 @@ import 'package:checked_json/checked_json.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_relay/is_relay.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show RelayedEvent, encodeRelayedDelivery;
+    show RelayedEvent, Translations, Unreadable, encodeRelayedDelivery;
 import 'package:is_teams_relay/is_teams_relay.dart';
 import 'package:test/test.dart';
 
@@ -118,11 +118,12 @@ void main() {
   Future<(int, String, ContentType?)> post(
     Object? activity, {
     String? token,
+    String? body,
   }) async {
     final req = await client.post('127.0.0.1', server.port, '/api/messages');
     req.headers.set('authorization', 'Bearer ${token ?? signedToken()}');
     req.headers.contentType = ContentType.json;
-    req.add(utf8.encode(jsonEncode(activity)));
+    req.add(utf8.encode(body ?? jsonEncode(activity)));
     final res = await req.close();
     return (
       res.statusCode,
@@ -184,6 +185,27 @@ void main() {
     expect(jsonDecode(body), dialog.response.asUncheckedMap());
     expect(logbook.recorded, hasLength(1));
   });
+
+  for (final (what, body) in undecodableBodies) {
+    test('records only that a body it cannot decode came, then 200: '
+        '$what', () async {
+      final (status, answer, _) = await post(null, body: body);
+      expect(status, 200);
+      expect(answer, isEmpty);
+      final (_, entry) = encodeRelayedDelivery(
+        RelayedEvent(
+          source: teamsEventSource,
+          receivedAt: now,
+          bytes: utf8.encode(
+            '{"projection":$teamsProjectionVersion,"unreadable":"decode"}',
+          ),
+        ),
+        translations: Translations.one(const Unreadable()),
+      );
+      expect(logbook.recorded.single.$2, entry);
+      expect(logged.join('\n'), isNot(contains('SECRET')));
+    });
+  }
 
   test('refuses a kind it has no case for with 403, recording nothing', () {
     return Future.forEach(
@@ -293,9 +315,9 @@ void main() {
 
     // The gate's own refusals, each as the status is_relay answers with. A
     // body over the cap is is_relay's to refuse: it reads the body.
-    test('refuses a body that is not an activity as a bad request', () {
+    test('refuses an object that is not an activity as a bad request', () {
       expect(
-        check().checkBody(vouched(), utf8.encode('not json')),
+        check().checkBody(vouched(), utf8.encode('{}')),
         isA<Refuse>().having(
           (r) => r.status,
           'status',

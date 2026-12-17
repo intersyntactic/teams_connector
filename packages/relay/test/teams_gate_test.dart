@@ -31,6 +31,17 @@ void main() {
   setUpAll(setUpKeys);
   _recordedTests();
 
+  group('says the body is undecodable, under a good token, for', () {
+    for (final (what, body) in undecodableBodies) {
+      test(what, () {
+        expect(
+          _gate(message(), body: utf8.encode(body)),
+          isA<TeamsBodyUndecodable>(),
+        );
+      });
+    }
+  });
+
   group('takes', () {
     test('a message in a one-to-one chat, with its text', () {
       final d = _gate(message());
@@ -573,13 +584,6 @@ void main() {
       refused(_gate(message(), token: t), TeamsRefusal.tokenUnreadable);
     });
 
-    test('a body that nests deeper than a parser can follow', () {
-      refused(
-        _gate(message(), body: utf8.encode(deep)),
-        TeamsRefusal.bodyNotJson,
-      );
-    });
-
     test('an unsigned token that says alg none', () {
       String seg(Object o) => b64(utf8.encode(jsonEncode(o)));
       final t = '${seg({'alg': 'none', 'kid': 'k1'})}.${seg(tokenClaims())}.';
@@ -726,11 +730,42 @@ void main() {
       expect(text.replaceAll('\uFFFD', ''), 'ab');
     });
 
-    test('a body that is not a JSON object', () {
-      refused(
-        _gate(message(), body: utf8.encode('[1]')),
-        TeamsRefusal.bodyNotJson,
-      );
+    group('a body that cannot be decoded, sent with', () {
+      final body = utf8.encode('not json');
+
+      test('a token whose key is not endorsed for Teams', () {
+        final t = signedToken(
+          key: otherKey,
+          header: {'alg': 'RS256', 'kid': 'k2'},
+        );
+        refused(
+          _gate(message(), token: t, body: body),
+          TeamsRefusal.keyNotEndorsed,
+        );
+      });
+
+      test('a token with no serviceurl claim', () {
+        final t = signedToken(claims: tokenClaims()..remove('serviceurl'));
+        refused(
+          _gate(message(), token: t, body: body),
+          TeamsRefusal.noServiceUrlClaim,
+        );
+      });
+
+      test('a token whose serviceurl claim is not text', () {
+        final t = signedToken(claims: {...tokenClaims(), 'serviceurl': 7});
+        refused(
+          _gate(message(), token: t, body: body),
+          TeamsRefusal.activityMalformed,
+        );
+      });
+
+      test('a bad token', () {
+        refused(
+          _gate(message(), token: 'a.b', body: body),
+          TeamsRefusal.tokenUnreadable,
+        );
+      });
     });
 
     test('an activity missing what every activity has', () {
@@ -989,12 +1024,14 @@ Map<String, Object?> _messageAction(
 /// The event [d] took; fails the test when it refused.
 TeamsEvent _event(TeamsGateDecision d) => switch (d) {
   TeamsActivityTaken(:final event) => event,
+  TeamsBodyUndecodable() => fail('the body was undecodable'),
   TeamsActivityRefused(:final refusal) => fail('refused: ${refusal.reason}'),
 };
 
 /// The response [d] answers with; fails the test when it refused.
 JsonObject? _response(TeamsGateDecision d) => switch (d) {
   TeamsActivityTaken(:final response) => response,
+  TeamsBodyUndecodable() => fail('the body was undecodable'),
   TeamsActivityRefused(:final refusal) => fail('refused: ${refusal.reason}'),
 };
 

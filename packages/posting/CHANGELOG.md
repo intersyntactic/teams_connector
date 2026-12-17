@@ -4,6 +4,18 @@
 at 0.3.3. Each version is tagged `is_teams_posting-vX.Y.Z`, annotated, on
 main.
 
+## 0.2.0
+
+- Breaking: on is_account_vocabulary ^0.2.0, which replaces
+  is_sign_in_vocabulary. `teamsPostRequest`, `teamsUpdateRequest` and
+  `TeamsPostRequests` take an `Account` where they took a `SignIn`, and
+  `teams-post-drawing` takes `--account` where it took `--sign-in`.
+- Requires is_conversation_vocabulary ^0.14.0 (a post grant's `asAccount`),
+  is_model_vocabulary ^0.10.0, is_web_request_vocabulary ^0.13.0 (a
+  request's `account`) and is_teams_vocabulary ^0.2.0.
+- The note on a post that was cut off reads "(post cut off)", not
+  "(reply cut off)".
+
 ## 0.1.1
 
 - Requires `is_web_request_vocabulary` ^0.12.1, so nothing builds posting

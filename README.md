@@ -330,7 +330,9 @@ from emitting approvals at all, would end approvals from Teams.
    keeps the activity's id and conversation, which the `EventKey` is built
    from, and carries `teamsProjectionVersion`. It is built from the activity
    alone, with no clock in it. An activity of a kind the module has no case
-   for is refused unrecorded.
+   for is refused unrecorded. A body that can't be decoded is recorded as
+   `teamsUndecodableBodyProjection`, a fixed marker that says one came and
+   holds nothing of it.
 2. **The budget.** 12 seconds. Teams expects an answer within 15, which
    leaves 3 for the write and the answer.
 3. **The body cap and the write rate.** The write rate is bounded at 600 a
@@ -356,7 +358,8 @@ from emitting approvals at all, would end approvals from Teams.
    comes from the body, and the body is not covered at all. That is what the
    accepted risk above records, not a gap in the check. The tenant allowlist
    and the `msteams` channel check read the body, and refuse; they don't
-   choose a label.
+   choose a label. Neither can be made of a body that can't be decoded, so
+   its marker can come from any tenant a valid token was issued for.
 7. **Redelivery.** The `EventKey` is built from Teams' own activity id
    (`message:<id>`, `conversationUpdate:<id>`, `invoke:<id>`), so a resend
    of the same activity is decided once, even if its bytes differ.

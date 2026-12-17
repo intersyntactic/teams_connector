@@ -24,7 +24,7 @@ PostContent content(String text, {String? footer}) => PostContent(
 
 void main() {
   group('draw', () {
-    test('posts each part, in order, under the endpoint, with no sign-in, '
+    test('posts each part, in order, under the endpoint, with no account, '
         'keeping no body: the grant keeps what readingRule reads', () {
       final text = [for (var i = 0; i < 4; i++) 'p$i ${'x' * 20000}']
           .join('\n\n');
@@ -45,7 +45,7 @@ void main() {
       for (var i = 0; i < requests.length; i++) {
         final r = requests[i];
         expect(r.method, Method.post);
-        expect(r.signIn, isNull);
+        expect(r.account, isNull);
         expect(r.keep, BodyToKeep.none);
         expect('${r.origin}', 'https://smba.trafficmanager.net');
         expect(
@@ -88,7 +88,7 @@ void main() {
           .join('\n\n');
       final requests = writer.draw(to, trajectory, content(text));
       expect(requests, hasLength(teamsPostMaxMessages));
-      expect(requests.last.body!.text, contains('(reply cut off)'));
+      expect(requests.last.body!.text, contains('(post cut off)'));
     });
   });
 

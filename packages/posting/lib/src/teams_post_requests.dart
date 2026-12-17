@@ -26,7 +26,7 @@ import 'teams_post_drawing.dart';
 /// Teams' writer of post requests: each message of the post as
 /// [drawTeamsPost] draws it, at most [teamsPostMaxMessages], posted to the
 /// Bot Connector as `POST {prefix}activities`, where the prefix is the
-/// conversation's as the logbook recorded it. Pure: no sign-in, no I/O.
+/// conversation's as the logbook recorded it. Pure: no account, no I/O.
 final class TeamsPostRequests
     implements WritesPostRequests<PostsUnderWebAddress> {
   const TeamsPostRequests();
