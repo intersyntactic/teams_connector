@@ -90,9 +90,22 @@ void main() {
     final body = _drawn('# One\n## Two ##\n#### Four');
     expect([for (final e in body) e['size']], ['Large', 'Medium', 'Default']);
     expect([for (final e in body) e['text']], ['One', 'Two', 'Four']);
+    expect(
+      [for (final e in _drawn('# C# #\n# a#\n# x ## \t\n# ###')) e['text']],
+      ['C#', 'a#', 'x', '###'],
+      reason: 'only a run of #s after a space or tab closes a heading',
+    );
     expect(_drawn('#hashtag'), [
       containsPair('text', '#hashtag'),
     ], reason: 'a # with no space after it is not a heading');
+  });
+
+  test('a heading full of spaces takes linear time to read', () {
+    final title = 'x${' ' * 20000}y';
+    final clock = Stopwatch()..start();
+    final body = _drawn('# $title');
+    expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
+    expect(body.single['text'], title);
   });
 
   group('fenced code', () {

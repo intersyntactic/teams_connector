@@ -48,8 +48,9 @@ versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
   and previews are `ReceivedText`.
 - The call-settings dialog's submission keeps only the input ids its card
   declares (`TeamsDialog`); any other field is one the sender chose.
-- Quote tags are stripped in time linear in the text; a run of unclosed
-  `<quoted` tags took quadratic time.
+- Quote tags in received text, and closing `#`s on a post's heading, are
+  stripped in time linear in the text. A run of unclosed `<quoted` tags,
+  or a heading holding a long run of spaces, took quadratic time.
 - `teamsRecordedProjectionVersion` is gone.
 - Dependencies, all hosted and the newest of each: `checked_json` ^0.7.5,
   `is_conversation_vocabulary` ^0.13.0, `is_model_vocabulary` ^0.8.0,

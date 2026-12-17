@@ -304,7 +304,7 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
     }
     if (_heading.firstMatch(line) case final heading?) {
       endProse();
-      final title = (heading.group(2) ?? '').replaceFirst(_closingHashes, '');
+      final title = _withoutClosingHashes(heading.group(2) ?? '');
       blocks.add(HeadingBlock(heading.group(1)!.length, title.trim()));
       i++;
       continue;
@@ -348,7 +348,6 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
 
 final _fenceOpening = RegExp(r'^( {0,3})(`{3,}(?=[^`]*$)|~{3,})(.*)$');
 final _heading = RegExp(r'^ {0,3}(#{1,6})(?:[ \t]+(.*))?$');
-final _closingHashes = RegExp(r'[ \t]+#+[ \t]*$');
 final _quote = RegExp(r'^ {0,3}> ?(.*)$');
 final _delimiterCell = RegExp(r'^:?-+:?$');
 final _listItem = RegExp(r'^ {0,3}([-+*]|\d{1,9}[.)])([ \t]|$)');
@@ -415,7 +414,27 @@ List<String> _cells(String line) {
   return cells;
 }
 
-const _pipe = 0x7C, _backslash = 0x5C;
+const _pipe = 0x7C, _backslash = 0x5C, _hash = 0x23, _space = 0x20;
+const _tab = 0x09;
+
+bool _isSpaceOrTab(int unit) => unit == _space || unit == _tab;
+
+/// [title] without a closing run of `#`s that a space or tab comes before
+/// and only spaces or tabs come after. A scan from the end, so it takes
+/// time linear in the title however many spaces it holds.
+String _withoutClosingHashes(String title) {
+  var end = title.length;
+  while (end > 0 && _isSpaceOrTab(title.codeUnitAt(end - 1))) {
+    end--;
+  }
+  var start = end;
+  while (start > 0 && title.codeUnitAt(start - 1) == _hash) {
+    start--;
+  }
+  if (start == end || start == 0) return title;
+  if (!_isSpaceOrTab(title.codeUnitAt(start - 1))) return title;
+  return title.substring(0, start);
+}
 
 /// [row] cut or padded with empty cells to [width] cells.
 List<String> _fitRow(List<String> row, int width) => [
