@@ -25,6 +25,7 @@
 ///    a card press, a pre-authorised download link on a file. So the relay
 ///    records the [TeamsEvent], a closed projection, never the body, and an
 ///    activity of a kind that isn't one of its cases is refused unrecorded.
+///    A body that can't be decoded is recorded as a fixed marker.
 ///
 /// 5. REPEATS ARE KEYED BY ACTIVITY. Teams re-sends anything it gets no
 ///    response to within 15 seconds, so the same activity can be recorded
@@ -70,7 +71,6 @@ enum TeamsRefusal {
   tokenNoExpiry(RefusalStatus.unauthorized, 'token has no expiry'),
   tokenExpired(RefusalStatus.unauthorized, 'token expired'),
   tokenNotYetValid(RefusalStatus.unauthorized, 'token not yet valid'),
-  bodyNotJson(RefusalStatus.badRequest, 'body is not a JSON object'),
   activityMalformed(RefusalStatus.badRequest, 'activity is not in its form'),
   notTeams(RefusalStatus.forbidden, 'channel is not msteams'),
 
@@ -119,6 +119,14 @@ final class TeamsActivityTaken extends TeamsGateDecision {
   /// press, which the agent edits afterwards, or the dialog a message action
   /// opens. The same for every copy of one invoke Teams sends.
   final JsonObject? response;
+}
+
+/// The token passed, but the body can't be decoded: record
+/// [teamsUndecodableBodyProjection], which holds nothing of the body, then
+/// answer 200. The tenant, the recipient and the service URL are the body's
+/// to say, so none of them has been checked.
+final class TeamsBodyUndecodable extends TeamsGateDecision {
+  const TeamsBodyUndecodable();
 }
 
 /// Refused, for [refusal]: answered its status, recorded nowhere.
@@ -353,7 +361,7 @@ TeamsGateDecision teamsGateBody({
   required TeamsToken token,
   required List<int> body,
 }) {
-  final JsonObject activity;
+  JsonObject? activity;
   try {
     // A message received has already happened, so it is kept with U+FFFD
     // in place of each character JSON can't hold: bytes that aren't UTF-8,
@@ -362,14 +370,35 @@ TeamsGateDecision teamsGateBody({
       utf8.decode(body, allowMalformed: true),
     );
   } on FormatException {
-    return const TeamsActivityRefused(TeamsRefusal.bodyNotJson);
+    activity = null;
   }
   try {
-    return _decide(spec, activity, token);
+    return activity == null
+        ? _undecodable(token)
+        : _decide(spec, activity, token);
   } on FormatException {
     return const TeamsActivityRefused(TeamsRefusal.activityMalformed);
   }
 }
+
+/// A body that can't be decoded, held to the checks that need only the
+/// [token]: its key is endorsed for Teams, and it names a service URL.
+TeamsGateDecision _undecodable(TeamsToken token) {
+  if (!token._key.endorsements.contains(teamsChannelId)) {
+    return const TeamsActivityRefused(TeamsRefusal.keyNotEndorsed);
+  }
+  if (_claimedServiceUrl(token) == null) {
+    return const TeamsActivityRefused(TeamsRefusal.noServiceUrlClaim);
+  }
+  return const TeamsBodyUndecodable();
+}
+
+/// The service URL the token was signed for. Microsoft's docs name the
+/// claim `serviceUrl`, and the tokens it sends spell it `serviceurl`;
+/// either is taken.
+String? _claimedServiceUrl(TeamsToken token) =>
+    token._claims.stringOrNull('serviceurl') ??
+    token._claims.stringOrNull('serviceUrl');
 
 /// The event a projection the relay recorded holds, as
 /// [TeamsEvent.fromProjection] reads it. Throws a [FormatException] for
@@ -383,7 +412,7 @@ TeamsGateDecision _decide(
   JsonObject a,
   TeamsToken token,
 ) {
-  final TeamsToken(_claims: claims, _key: key) = token;
+  final key = token._key;
   final channel = a.string('channelId');
   // wire-ok: Bot Framework's channelId; this is the one check made of it.
   if (channel != teamsChannelId) {
@@ -393,13 +422,11 @@ TeamsGateDecision _decide(
     return const TeamsActivityRefused(TeamsRefusal.keyNotEndorsed);
   }
 
-  // Microsoft's docs name the claim `serviceUrl`, and the tokens it sends
-  // spell it `serviceurl`; either is taken. Its absence is refused, though
-  // one 2026 Microsoft page checks it only "when present": it is the one
-  // thing binding this token to this body.
+  // The claim's absence is refused, though one 2026 Microsoft page checks
+  // it only "when present": it is the one thing binding this token to this
+  // body.
   final serviceUrl = a.string('serviceUrl');
-  final claimed =
-      claims.stringOrNull('serviceurl') ?? claims.stringOrNull('serviceUrl');
+  final claimed = _claimedServiceUrl(token);
   if (claimed == null) {
     return const TeamsActivityRefused(TeamsRefusal.noServiceUrlClaim);
   }

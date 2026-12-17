@@ -5,6 +5,20 @@ at 0.3.3, with `is_teams_posting` and `is_teams_vocabulary`; the entries
 below 0.1.0 are `is_teams_module`'s, which held all three. Each version is
 tagged `is_teams_relay-vX.Y.Z`, annotated, on main.
 
+## 0.2.0
+
+- A delivery whose token passes but whose body can't be decoded (a whole
+  number of 2^53 or more, two keys that are one once replaced, nesting too
+  deep, not a JSON object) is recorded and answered 200, where it was
+  refused with a 400 and left no trace. What is recorded is
+  `teamsUndecodableBodyProjection`, which is fixed and holds nothing of the
+  body, and it translates to `Unreadable`. The tenant, recipient and
+  service URL are in the body, so they can't be checked for one; the
+  token's key must still be endorsed for Teams and name a service URL.
+- Breaking: `TeamsGateDecision` gains `TeamsBodyUndecodable`, and
+  `TeamsRefusal.bodyNotJson` is gone.
+- `teamsProjectionVersion` is 3.
+
 ## 0.1.1
 
 - No change to the package. Released so the relay's tag builds with

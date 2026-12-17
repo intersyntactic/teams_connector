@@ -4,8 +4,10 @@
 ///
 /// What is recorded is the activity's [TeamsEvent] projection, never its
 /// body, and an activity of a kind the module has no case for is refused
-/// unrecorded. An invoke's response (a card press's acknowledgement, a
-/// dialog) goes out with the 200 once the projection is recorded.
+/// unrecorded. A body that can't be decoded is recorded as
+/// [teamsUndecodableBodyProjection]. An invoke's response (a card press's
+/// acknowledgement, a dialog) goes out with the 200 once the projection is
+/// recorded.
 library;
 
 import 'dart:typed_data';
@@ -16,6 +18,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
 
 import 'bot_framework_keys.dart';
 import 'bot_framework_keys_file.dart';
+import 'teams_event.dart';
 import 'teams_event_translator.dart';
 import 'teams_gate.dart';
 
@@ -63,6 +66,9 @@ final class TeamsDeliveryCheck
         TeamsActivityTaken(:final event, :final response) => RecordProjection(
           event.projection(),
           response: response,
+        ),
+        TeamsBodyUndecodable() => RecordProjection(
+          teamsUndecodableBodyProjection,
         ),
         TeamsActivityRefused(:final refusal) => Refuse(
           refusal.status,

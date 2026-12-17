@@ -138,6 +138,21 @@ String signedToken({
   return '$h.$c.${b64(signature.bytes)}';
 }
 
+/// Bodies the relay can't decode, each holding the text `SECRET` where it
+/// can hold any.
+final undecodableBodies = [
+  ('text that is not JSON', 'SECRET'),
+  ('JSON that is not an object', '["SECRET"]'),
+  ('a whole number of 2^53', '{"text":"SECRET","n":9007199254740992}'),
+  (
+    'two keys that are one once replaced',
+    r'{"SECRET\ufdd0":1,"SECRET\ufdd1":2}',
+  ),
+  // Deep enough that a recursive reader overflows its stack, which is an
+  // Error that ends the relay.
+  ('objects nested 10,000 deep', '${'{"":' * 10000}0${'}' * 10000}'),
+];
+
 String b64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 
 /// What the relay records for [activity]: the projection the gate makes of
@@ -175,6 +190,7 @@ List<int> projectedBytes(Map<String, Object?> activity) {
     TeamsActivityTaken(:final event) => utf8.encode(
       jsonEncode(event.projection().asUncheckedMap()),
     ),
+    TeamsBodyUndecodable() => throw StateError('the body was undecodable'),
     TeamsActivityRefused(:final refusal) => throw StateError(
       'the gate refused it: ${refusal.reason}',
     ),

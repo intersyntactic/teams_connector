@@ -296,7 +296,15 @@ sealed class TeamsEvent {
 /// to what the relay records bumps it; a change to how the translator reads
 /// the same bytes keeps it. The translator reads this version alone: an
 /// older one is unreadable to it, and a newer one is for a newer translator.
-const teamsProjectionVersion = 2;
+const teamsProjectionVersion = 3;
+
+/// What the relay records for a delivery whose body can't be decoded: that
+/// one came, and nothing of what it held. It names no kind, so it is no
+/// [TeamsEvent], and the translator reads it as unreadable.
+final teamsUndecodableBodyProjection = JsonObject.of({
+  _version: teamsProjectionVersion,
+  'unreadable': 'decode',
+});
 
 const _version = 'projection';
 const _kindKey = 'kind';
