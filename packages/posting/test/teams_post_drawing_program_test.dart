@@ -176,7 +176,7 @@ void main() {
     final (code, requests, _) = await run(endpointArgs, stdin: text);
     expect(code, 0);
     expect(requests, hasLength(teamsPostMaxMessages));
-    expect(texts(requests.last), contains('(reply cut off)'));
+    expect(texts(requests.last), contains('(post cut off)'));
     expect(
       utf8.encode(requests.last.body!.text).length,
       lessThanOrEqualTo(teamsMessageByteCap),

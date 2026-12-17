@@ -88,7 +88,7 @@ void main() {
           .join('\n\n');
       final requests = writer.draw(to, trajectory, content(text));
       expect(requests, hasLength(teamsPostMaxMessages));
-      expect(requests.last.body!.text, contains('(reply cut off)'));
+      expect(requests.last.body!.text, contains('(post cut off)'));
     });
   });
 

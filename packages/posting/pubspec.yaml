@@ -3,7 +3,7 @@ description: >-
   Teams posting: the drawing of the agent's post as Teams messages and
   cards, and the requests that post it, for the airlock to decide and a web
   driver to sign and send. It sends nothing itself.
-version: 0.1.1
+version: 0.1.2
 repository: https://github.com/intersyntactic/teams_connector
 resolution: workspace
 
