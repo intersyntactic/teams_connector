@@ -7,7 +7,7 @@
 /// message is split across several, in order, and only the last carries
 /// the footer, the menu and any note that the post was cut off.
 ///
-/// teams_module is the one place these bytes are made: [drawTeamsPost]
+/// This package is the one place these bytes are made: [drawTeamsPost]
 /// draws them, and `TeamsPostRequests` turns them into the requests that
 /// post them, to the conversation's post endpoint as the logbook recorded
 /// it.

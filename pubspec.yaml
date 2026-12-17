@@ -4,7 +4,7 @@ description: >-
   in what people say and press in Microsoft Teams, and the drawing of the
   agent's posts there.
 version: 0.4.0
-repository: https://github.com/intersyntactic/teams_module
+repository: https://github.com/intersyntactic/teams_conversation_connector
 
 environment:
   sdk: ^3.13.0
