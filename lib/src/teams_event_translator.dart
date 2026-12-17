@@ -14,18 +14,19 @@ import 'teams_said.dart';
 /// `teams-event` entries, and the one this translator reads.
 final teamsEventSource = RelayedEventSource.parse('teams')!;
 
-/// The Teams module's translator, for the docking station: what each event
-/// the Teams relay recorded is, in the docking station's terms, in the
-/// logbook's order.
+/// The Teams translator, which the relay runs on each delivery it records:
+/// what that delivery is, in the docking station's terms. It reads only the
+/// delivery in hand and remembers nothing between deliveries.
 ///
 /// It describes and decides nothing, since the docking station is what
-/// admits events under trajectories (RULINGS): a message is [MessageSaid]
-/// with the [UserSaid] made from it, CAM or a person added to a
-/// conversation is [ActorsJoinedAddress], a press of Approve or Not yet on a
-/// card is [ShownMessageJudged] for that card, a press of a post's "Close
-/// trajectory" is [PersonAskedToCloseTrajectory] naming that post and the
-/// trajectory its data names, and everything else is [NothingToAdmit] for
-/// now:
+/// admits events under trajectories: a message is [MessageSaid] with the
+/// [UserSaid] made from it, bots added to a conversation are
+/// [ActorsJoinedAddress] (Teams names a joining person by channel id alone,
+/// so a join of people only is [NothingToAdmit]), a press of Approve or
+/// Not yet on a card is [ShownMessageJudged] for that card, a press of a
+/// post's "Close trajectory" is [PersonAskedToCloseTrajectory] naming that
+/// post and the trajectory its data names, and everything else is
+/// [NothingToAdmit] for now:
 ///
 /// - a Close whose data names no trajectory. That id is the one thing read
 ///   from a card's own data, which the client sends back and could forge;
@@ -46,8 +47,8 @@ final teamsEventSource = RelayedEventSource.parse('teams')!;
 /// An address is Teams' conversation id as Teams sends it. In a channel
 /// that names a thread, `<channel>;messageid=<the thread's first post>`, so
 /// each thread is an address of its own, and an answer sent back to it
-/// lands in the thread; its [AdmissibleEvent.containingAddress] is its channel, the
-/// mission whose trajectory it is (Nick, 15 Nov 21:00 and 21:03).
+/// lands in the thread; its [AdmissibleEvent.containingAddress] is its
+/// channel, the mission whose trajectory it is.
 ///
 /// Event keys: `message:<id>` for something said,
 /// `conversationUpdate:<id>` for a join, and `invoke:<id>` for a press. Teams

@@ -1,5 +1,6 @@
-/// The Teams module: what people say and press in Microsoft Teams, taken in
-/// as nodes on a trajectory, and the way back out to them.
+/// The Teams conversation connector: what people say and press in
+/// Microsoft Teams, taken in as nodes on a trajectory, and the way back out
+/// to them.
 ///
 /// The way in: [TeamsDeliveryCheck], the Teams check is_relay's projecting
 /// `RelayServer` runs on every delivery; [teamsGate], the checks it makes
@@ -8,14 +9,14 @@
 /// relay reads with [BotFrameworkKeysFromFile] from the file the machine's
 /// key fetcher writes; [teamsRecordedEvent], which reads a recorded
 /// projection back into the same event, for whatever reads the logbook; and
-/// [TeamsEventTranslator], which translates each recorded event into the
-/// docking station's terms. Translators bring things in; drawings take
-/// things out. The way out: [drawTeamsPost], the Teams drawing of a post,
-/// and [TeamsPostRequests], the requests that post it and what each one
-/// posted, for the airlock to grant and sign; and [teamsPostRequest] and
-/// [teamsUpdateRequest], which describe a message as a request for a web
-/// driver to sign and send. The module holds no bot secret and sends
-/// nothing itself.
+/// [TeamsEventTranslator], which the relay runs on each delivery to
+/// translate it into the docking station's terms. Translators bring things
+/// in; drawings take things out. The way out: [drawTeamsPost], the Teams
+/// drawing of a post, and [TeamsPostRequests], the requests that post it
+/// and what each one posted, for the airlock to grant and sign; and
+/// [teamsPostRequest] and [teamsUpdateRequest], which describe a message as
+/// a request for a web driver to sign and send. The connector holds no bot
+/// secret and sends nothing itself.
 library;
 
 export 'src/bot_framework_keys.dart';

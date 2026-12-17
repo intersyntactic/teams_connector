@@ -16,26 +16,48 @@ versions are tags only, pinned by git. Versions up to 0.0.20 carry a bare
   as `package:is_teams_conversation_connector/is_teams_conversation_connector.dart`.
 - Breaking: the translator runs in the relay, at receipt, and remembers
   nothing. The relay records each delivery with its translations
-  (is_relay 0.22's `RelayServer(translator:)`), and reads nothing back. `TeamsEventTranslator` implements is_relayed_event_vocabulary's
+  (is_relay 0.22's `RelayServer(translator:)`), and reads nothing back.
+  `TeamsEventTranslator` implements is_relayed_event_vocabulary's
   `TranslatesRelayedEvents`; `teamsTranslations` reads one delivery.
   `TeamsEventTranslatorState` is gone. Teams names a quoted person and a
   joining person only by channel id, so a quoted person is an
   `UnknownAuthor` with the name Teams showed, and a join lists only bots
   (one of people only is `NothingToAdmit`). A projection of another
   version is `Unreadable`.
-- Breaking: drops `is_docking_station_api` and `is_airlock_api`. The
-  translated events come from `is_relayed_event_vocabulary` ^0.11.0, and
-  the writer from `is_conversation_vocabulary` ^0.12.0.
-- Breaking: the agent's message is a post. `TeamsReplyRequests`
-  implements `WritesPostRequests<PostsUnderWebAddress>`, and every
-  translated event names its `postEndpoint`. `posted()` is replaced by
-  `readingRule` (`teamsPostReadingRule`): every 4xx is a refusal, and a
-  2xx names the message at `$.id`. Its requests keep no body; the grant
-  keeps what the rule reads.
-- Breaking: `teams-reply-drawing` takes `--post-endpoint` in place of
-  `--reply-endpoint`.
-- `is_outcome_vocabulary` ^0.4.0, `is_web_request_vocabulary` ^0.11.0,
-  `is_relay` ^0.22.0.
+- Breaking: the agent's message is a post. `TeamsReplyRequests` is
+  `TeamsPostRequests`, implementing
+  `WritesPostRequests<PostsUnderWebAddress>`; `drawTeamsReply`,
+  `teamsReplyActivities`, `replyFooter`, `teamsReplyMaxMessages`,
+  `teamsReplyEndpoint` and `ReplyMarkdownBlock` are `drawTeamsPost`,
+  `teamsPostActivities`, `postFooter`, `teamsPostMaxMessages`,
+  `teamsPostEndpoint` and `PostMarkdownBlock`. Every translated event
+  names its `postEndpoint`. Teams' own `replyToId`, `replyTo` and
+  `quotedReply` keep their names.
+- Breaking: `posted()` is replaced by `readingRule`
+  (`teamsPostReadingRule`): every 4xx is a refusal, and a 2xx names the
+  message at `$.id`. Its requests keep no body; the grant keeps what the
+  rule reads.
+- Breaking: the program `teams-reply-drawing` is `teams-post-drawing`,
+  and takes `--post-endpoint` in place of `--reply-endpoint`.
+- Breaking: a post whose text or footer holds a lone surrogate or a
+  noncharacter is refused with an `ArgumentError` naming which, never
+  sent changed.
+- Received text is kept, not refused: the gate decodes a body with
+  malformed UTF-8 replaced, then replaces each lone surrogate and
+  noncharacter, raw or escaped, with U+FFFD. Message text, quoted names
+  and previews are `ReceivedText`.
+- The call-settings dialog's submission keeps only the input ids its card
+  declares (`TeamsDialog`); any other field is one the sender chose.
+- Quote tags are stripped in time linear in the text; a run of unclosed
+  `<quoted` tags took quadratic time.
+- `teamsRecordedProjectionVersion` is gone.
+- Dependencies, all hosted and the newest of each: `checked_json` ^0.7.5,
+  `is_conversation_vocabulary` ^0.13.0, `is_model_vocabulary` ^0.8.0,
+  `is_node_vocabulary` ^0.1.0 (was `is_shapes`), `is_outcome_vocabulary`
+  ^0.5.0, `is_relay` ^0.22.0, `is_relayed_event_vocabulary` ^0.11.0,
+  `is_web_address_vocabulary` ^0.4.2, `is_web_request_vocabulary`
+  ^0.12.0. Drops `is_airlock_api`, `is_docking_station_api` and
+  `is_annotation_shapes`.
 - `MessageSaid.byAPerson` says who sent a message, from
   `teamsSaidByAPerson`. A `29:` channel id with an Entra object id is
   `saidByAPerson`; a `28:` id with none is `saidByABot`; anything else
