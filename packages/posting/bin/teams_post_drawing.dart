@@ -139,7 +139,7 @@ Future<int> run(
   }
   final postText = PostText.parse(text);
   if (postText == null) {
-    err.writeln('teams-post-drawing: nothing to say on stdin');
+    err.writeln('teams-post-drawing: stdin is blank or holds a noncharacter');
     return 65;
   }
   final footer = postFooter(

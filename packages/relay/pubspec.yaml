@@ -15,7 +15,7 @@ executables:
   fetch-teams-keys: fetch_teams_keys
 
 dependencies:
-  checked_json: ^0.7.5
+  checked_json: ^0.7.6
   is_conversation_vocabulary: ^0.13.0
   is_node_vocabulary: ^0.1.0
   is_relay: ^0.22.0

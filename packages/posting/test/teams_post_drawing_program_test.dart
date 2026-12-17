@@ -248,11 +248,13 @@ void main() {
     expect(err, contains('nested more than 512 deep'));
   });
 
-  test('empty or non-UTF-8 stdin is exit 65 and prints nothing', () async {
+  test('empty, non-UTF-8 or noncharacter stdin is exit 65 and prints '
+      'nothing', () async {
     for (final stdin in <Object>[
       '',
       '  \n',
       [0xff, 0xfe],
+      'a\uFDD0b',
     ]) {
       final (code, requests, _) = await run(endpointArgs, stdin: stdin);
       expect(code, 65, reason: '$stdin');

@@ -4,7 +4,6 @@ library;
 
 import 'dart:convert';
 
-import 'package:checked_json/checked_json.dart' show isInterchangeText;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show PostContent, PostsUnderWebAddress, WritesPostRequests;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
@@ -41,19 +40,6 @@ final class TeamsPostRequests
     final path = WebPath.parse('${to.prefix.pathPrefix.value}activities');
     if (path == null || !to.admitsAddress(to.prefix.origin, path)) {
       throw ArgumentError.value(to, 'to', 'has no path for activities');
-    }
-    // A post is text asked to be sent, so one holding a lone surrogate or a
-    // noncharacter is refused, never sent changed. The message names the
-    // part, never the text.
-    if (!isInterchangeText(content.text.value)) {
-      throw ArgumentError(
-        'the post text holds a lone surrogate or a noncharacter',
-      );
-    }
-    if (content.footer case final f? when !isInterchangeText(f.value)) {
-      throw ArgumentError(
-        'the post footer holds a lone surrogate or a noncharacter',
-      );
     }
     return [
       for (final activity in drawTeamsPost(

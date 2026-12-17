@@ -92,37 +92,12 @@ void main() {
     });
   });
 
-  group('draw refuses a post asked to carry', () {
-    for (final (what, bad) in [
-      ('a noncharacter', 'a\uFDD0b'),
-      ('a lone surrogate', 'a\uD800b'),
-    ]) {
-      test('$what in its text, naming the part and not the text', () {
-        expect(
-          () => writer.draw(to, trajectory, content(bad)),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => '${e.message}',
-              'message',
-              allOf(contains('post text'), isNot(contains(bad))),
-            ),
-          ),
-        );
-      });
-
-      test('$what in its footer', () {
-        expect(
-          () => writer.draw(to, trajectory, content('fine', footer: bad)),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => '${e.message}',
-              'message',
-              contains('post footer'),
-            ),
-          ),
-        );
-      });
-    }
+  // draw keeps no check of its own for a lone surrogate or a
+  // noncharacter: PostText can't hold one, so no post that draw is given
+  // can carry one.
+  test('PostText refuses a lone surrogate and a noncharacter', () {
+    expect(PostText.parse('a\uD800b'), isNull);
+    expect(PostText.parse('a\uFDD0b'), isNull);
   });
 
   group('readingRule', () {

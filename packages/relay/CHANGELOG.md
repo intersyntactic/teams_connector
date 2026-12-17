@@ -43,9 +43,10 @@ The changes from `is_teams_module` 0.3.3, for all three packages:
   rule reads.
 - Breaking: the program `teams-reply-drawing` is `teams-post-drawing`,
   and takes `--post-endpoint` in place of `--reply-endpoint`.
-- Breaking: a post whose text or footer holds a lone surrogate or a
-  noncharacter is refused with an `ArgumentError` naming which, never
-  sent changed.
+- A post can't carry a lone surrogate or a noncharacter: posting takes
+  its text and footer as `PostText`, which from is_conversation_vocabulary
+  0.13.1 can't hold one, so nothing is sent changed. `teams-post-drawing`
+  given such text on stdin exits 65.
 - Received text is kept, not refused: the gate decodes a body with
   malformed UTF-8 replaced, then replaces each lone surrogate and
   noncharacter, raw or escaped, with U+FFFD. Message text, quoted names
@@ -64,8 +65,9 @@ The changes from `is_teams_module` 0.3.3, for all three packages:
   a post cut off at `maxMessages` no longer throws for a character no
   message could hold that lies beyond the part it cuts.
 - `teamsRecordedProjectionVersion` is gone.
-- Dependencies, all hosted and the newest of each: `checked_json` ^0.7.5,
-  `is_conversation_vocabulary` ^0.13.0, `is_model_vocabulary` ^0.8.0,
+- Dependencies, all hosted and the newest of each: `checked_json` ^0.7.6
+  (which refuses a JSON object of more than 512 keys before building it),
+  `is_conversation_vocabulary` ^0.13.1 (^0.13.0 in the relay), `is_model_vocabulary` ^0.8.0,
   `is_node_vocabulary` ^0.1.0 (was `is_shapes`), `is_outcome_vocabulary`
   ^0.5.0, `is_relay` ^0.22.0, `is_relayed_event_vocabulary` ^0.11.0,
   `is_web_address_vocabulary` ^0.4.2, `is_web_request_vocabulary`
