@@ -53,7 +53,7 @@ Future<(int, List<ProposedRequest>, String)> run(
 /// The card's TextBlock texts in [request]'s message, in order.
 List<String> texts(ProposedRequest request) => [
   for (final block in JsonObject.decode(
-    request.body!.text,
+    _text(request.body),
   ).objects('attachments').single.object('content').objects('body'))
     block.string('text'),
 ];
@@ -84,7 +84,7 @@ void main() {
     final text = List.filled(4000, 'a line of the reply').join('\n');
     final (_, requests, _) = await run(endpointArgs, stdin: text);
     List<JsonObject> actions(ProposedRequest r) {
-      final card = JsonObject.decode(r.body!.text)
+      final card = JsonObject.decode(_text(r.body))
           .objects('attachments')
           .single
           .object('content');
@@ -159,7 +159,7 @@ void main() {
     expect(requests.length, greaterThan(1));
     for (final r in requests) {
       expect(
-        utf8.encode(r.body!.text).length,
+        utf8.encode(_text(r.body)).length,
         lessThanOrEqualTo(teamsMessageByteCap),
       );
       expect(r.path.value, '${prefix}activities');
@@ -178,7 +178,7 @@ void main() {
     expect(requests, hasLength(teamsPostMaxMessages));
     expect(texts(requests.last), contains('(post cut off)'));
     expect(
-      utf8.encode(requests.last.body!.text).length,
+      utf8.encode(_text(requests.last.body)).length,
       lessThanOrEqualTo(teamsMessageByteCap),
     );
   });
@@ -262,3 +262,9 @@ void main() {
     }
   });
 }
+
+/// The text of [body], which every Teams request carries.
+String _text(RequestBody? body) => switch (body) {
+  TextRequestBody(:final text) => text,
+  _ => fail('not a text body: $body'),
+};

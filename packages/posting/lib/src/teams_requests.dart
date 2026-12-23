@@ -7,7 +7,7 @@ library;
 import 'dart:convert';
 
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show ChangingMethod, ContentType, ProposedRequest, RequestBody;
+    show ChangingMethod, ContentType, ProposedRequest, TextRequestBody;
 import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show WebPath;
@@ -71,6 +71,12 @@ ProposedRequest _request(
     method: method,
     path: path,
     account: account,
-    body: RequestBody(jsonEncode(activity), ContentType.json),
+    body:
+        TextRequestBody.of(jsonEncode(activity), ContentType.json) ??
+        (throw ArgumentError.value(
+          'activity',
+          'activity',
+          'holds a noncharacter, which JSON text can\'t carry',
+        )),
   );
 }

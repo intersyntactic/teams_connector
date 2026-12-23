@@ -178,12 +178,11 @@ packages:
     source: hosted
     version: "0.2.1"
   is_conversation_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_conversation_vocabulary
-      sha256: "872c64dd4697053e7616587a2690e7909dd4740fad73da9b0c93bc8eb0285d92"
-      url: "https://pub.dev"
-    source: hosted
+      path: "/private/tmp/claude-501/s/298072716147/scratchpad/cv0141"
+      relative: false
+    source: path
     version: "0.14.0"
   is_logbook_client:
     dependency: transitive
@@ -241,22 +240,31 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.12.0"
+  is_trajectory_os_user_vocabulary:
+    dependency: transitive
+    description:
+      name: is_trajectory_os_user_vocabulary
+      sha256: "18afb22dd4127a4a65d7d441a1c53abb6d2efa34335c359e1e31b1dafb80183f"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.0"
   is_web_address_vocabulary:
     dependency: transitive
     description:
       name: is_web_address_vocabulary
-      sha256: "33a39162ed0973b2c44b7bedca3c84c1c5b7df0d029e30ecca063bd87d564f09"
+      sha256: db3397ed040106e9ad55706ec416778924fc2315a233d5f0fa5966f37d17ad25
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.2"
+    version: "0.4.5"
   is_web_request_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_web_request_vocabulary
-      sha256: "84255337c3641a8f1af5f21e1bf08fc2d3cba2a6dfebea9335011030e7623a0b"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.13.0"
+      path: "."
+      ref: "18f12a0"
+      resolved-ref: "18f12a0994d37133f9c0068bd09c01204de82d33"
+      url: "https://github.com/intersyntactic/web_request_vocabulary"
+    source: git
+    version: "0.14.0"
   json_schema:
     dependency: transitive
     description:
