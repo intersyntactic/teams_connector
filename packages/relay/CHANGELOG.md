@@ -5,6 +5,12 @@ at 0.3.3, with `is_teams_posting` and `is_teams_vocabulary`; the entries
 below 0.1.0 are `is_teams_module`'s, which held all three. Each version is
 tagged `is_teams_relay-vX.Y.Z`, annotated, on main.
 
+## 0.2.1
+
+- A projection with a field its case or part doesn't have is refused
+  without naming the field, so a refusal never repeats a key a sender
+  chose.
+
 ## 0.2.0
 
 - A delivery whose token passes but whose body can't be decoded (a whole

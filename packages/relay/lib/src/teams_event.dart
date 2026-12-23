@@ -121,7 +121,7 @@ sealed class TeamsEvent {
       (k) => !_commonKeys.contains(k) && !kind.ownKeys.contains(k),
     );
     if (unknown.isNotEmpty) {
-      throw FormatException('fields no ${kind.asRecorded} has', unknown.first);
+      throw FormatException('a field no ${kind.asRecorded} has');
     }
     final conversation = p.string('conversation');
     final id = p.string('id');
@@ -361,8 +361,8 @@ TeamsMessageAction _command(JsonObject p) =>
     _required(TeamsMessageAction.parse(p.string('command')), 'command');
 
 void _onlyKeys(JsonObject o, Set<String> allowed, String what) {
-  for (final k in o.keys) {
-    if (!allowed.contains(k)) throw FormatException('a field no $what has', k);
+  if (!allowed.containsAll(o.keys)) {
+    throw FormatException('a field no $what has');
   }
 }
 
