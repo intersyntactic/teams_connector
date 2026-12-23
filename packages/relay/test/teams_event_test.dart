@@ -294,6 +294,44 @@ void main() {
         );
       });
 
+      test('never repeats an unknown key it refuses', () {
+        const marker = 'planted-key-7f3a';
+        void refusedQuietly(JsonObject p) => expect(
+          () => TeamsEvent.fromProjection(p),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => '$e',
+              'text',
+              isNot(contains(marker)),
+            ),
+          ),
+        );
+
+        refusedQuietly(_messageWith((p) => p[marker] = 1));
+        refusedQuietly(
+          _messageWith(
+            (p) => p['quote'] = {
+              ...(p['quote']! as Map<String, Object?>),
+              marker: 1,
+            },
+          ),
+        );
+        refusedQuietly(
+          _messageWith(
+            (p) => p['mentions'] = [
+              {'id': '29:1bea', marker: 1},
+            ],
+          ),
+        );
+        refusedQuietly(
+          _messageWith(
+            (p) => p['attachments'] = [
+              {'contentType': 'text/html', marker: 1},
+            ],
+          ),
+        );
+      });
+
       test('is a raw activity', () {
         refused(
           JsonObject.of({
