@@ -19,7 +19,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
         JsonPath,
         ProposedRequest,
         RefusingStatus,
-        RequestBody;
+        TextRequestBody;
 
 import 'teams_post_drawing.dart';
 
@@ -52,7 +52,7 @@ final class TeamsPostRequests
           to.prefix.origin,
           method: ChangingMethod.post,
           path: path,
-          body: RequestBody(jsonEncode(activity), ContentType.json),
+          body: _jsonBody(activity),
         ),
     ];
   }
@@ -70,3 +70,9 @@ final teamsPostReadingRule = CreationReadingRule.of(
   ],
   createdAt: JsonPath([JsonKey(JsonFieldName.parse('id')!)]),
 )!;
+
+/// [activity] as a JSON body. Post text and footer are interchange text,
+/// so this refuses nothing a [PostContent] can hold.
+TextRequestBody _jsonBody(Map<String, Object?> activity) =>
+    TextRequestBody.of(jsonEncode(activity), ContentType.json) ??
+    (throw ArgumentError('the drawn activity is not interchange text'));

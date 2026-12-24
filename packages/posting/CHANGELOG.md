@@ -4,6 +4,14 @@
 at 0.3.3. Each version is tagged `is_teams_posting-vX.Y.Z`, annotated, on
 main.
 
+## 0.2.1
+
+- On is_web_request_vocabulary ^0.14.0 and is_conversation_vocabulary
+  ^0.14.1. Request bodies are `TextRequestBody`; a drawn activity that
+  isn't interchange text is refused with an `ArgumentError`, never sent.
+  `teams-post-drawing` refuses a post request whose body isn't text, so a
+  built file can't pass through a post.
+
 ## 0.2.0
 
 - Breaking: on is_account_vocabulary ^0.2.0, which replaces

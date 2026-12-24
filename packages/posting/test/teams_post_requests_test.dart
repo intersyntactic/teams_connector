@@ -53,7 +53,7 @@ void main() {
           '/amer/v3/conversations/19%3Ac1%40thread.v2/activities',
         );
         expect(to.admitsAddress(r.origin, r.path), isTrue);
-        expect(r.body!.text, jsonEncode(activities[i]));
+        expect(_text(r.body), jsonEncode(activities[i]));
         expect(r.body!.contentType, ContentType.json);
       }
     });
@@ -74,7 +74,7 @@ void main() {
           .join('\n\n');
       final bodies = [
         for (final r in writer.draw(to, trajectory, content(text)))
-          r.body!.text,
+          _text(r.body),
       ];
       expect(bodies.length, greaterThan(1));
       expect(bodies.last, contains(trajectory.hex));
@@ -88,7 +88,7 @@ void main() {
           .join('\n\n');
       final requests = writer.draw(to, trajectory, content(text));
       expect(requests, hasLength(teamsPostMaxMessages));
-      expect(requests.last.body!.text, contains('(post cut off)'));
+      expect(_text(requests.last.body), contains('(post cut off)'));
     });
   });
 
@@ -162,3 +162,9 @@ UnsuccessfulResponse failed(int code, [String? refusedBecause]) =>
       ),
       _ => throw ArgumentError.value(code, 'code', 'is not 1xx, 4xx or 5xx'),
     };
+
+/// The text of [body], which every Teams request carries.
+String _text(RequestBody? body) => switch (body) {
+  TextRequestBody(:final text) => text,
+  _ => fail('not a text body: $body'),
+};

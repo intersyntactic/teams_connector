@@ -43,7 +43,12 @@ import 'package:is_teams_posting/is_teams_posting.dart';
 import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
     show AddressPrefix, decodeAddressPrefix;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
-    show BodyToKeep, ProposedRequest, encodeProposedRequest;
+    show
+        BodyToKeep,
+        BuiltFile,
+        ProposedRequest,
+        TextRequestBody,
+        encodeProposedRequest;
 
 const usage =
     'usage: teams-post-drawing --post-endpoint JSON --account NAME '
@@ -166,7 +171,12 @@ Future<int> run(
             (throw StateError('a post request is a ${r.method}')),
         path: r.path,
         account: account,
-        body: r.body,
+        // Teams' post requests are drawn as text; anything else is a bug.
+        body: switch (r.body) {
+          final TextRequestBody text => text,
+          BuiltFile() ||
+          null => throw StateError('a post request without a text body'),
+        },
         keep: BodyToKeep.none,
       ),
   ];
