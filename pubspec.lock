@@ -178,12 +178,13 @@ packages:
     source: hosted
     version: "0.2.1"
   is_conversation_vocabulary:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "/private/tmp/claude-501/s/298072716147/scratchpad/cv0141"
-      relative: false
-    source: path
-    version: "0.14.0"
+      name: is_conversation_vocabulary
+      sha256: f441e1b4a28fcd2c8cc8b6920c15349b9f457a7049ef669475f7a69651b093c0
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.14.1"
   is_logbook_client:
     dependency: transitive
     description:
@@ -257,13 +258,12 @@ packages:
     source: hosted
     version: "0.4.5"
   is_web_request_vocabulary:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "."
-      ref: "18f12a0"
-      resolved-ref: "18f12a0994d37133f9c0068bd09c01204de82d33"
-      url: "https://github.com/intersyntactic/web_request_vocabulary"
-    source: git
+      name: is_web_request_vocabulary
+      sha256: "58561b3c590ff813957556e248fe3dd3290316a192703c9e683816e3792fb47a"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.14.0"
   json_schema:
     dependency: transitive

@@ -11,9 +11,3 @@ workspace:
   - packages/vocabulary
   - packages/relay
   - packages/posting
-
-dependency_overrides:
-  is_web_request_vocabulary:
-    git:
-      url: https://github.com/intersyntactic/web_request_vocabulary
-      ref: 18f12a0
