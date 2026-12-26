@@ -387,12 +387,20 @@ void main() {
     },
   );
 
-  test("logs a refused token's reason without what the sender wrote", () async {
+  test('answers a key not in the set with 503, so Teams sends it again, '
+      'recording nothing and logging no key the sender named', () async {
     final token = signedToken(
       header: const {'alg': 'RS256', 'kid': 'kid-chosen-by-sender'},
     );
-    expect((await post(message(), token: token)).$1, 401);
-    expect(logged.join('\n'), isNot(contains('kid-chosen-by-sender')));
+    expect((await post(message(), token: token)).$1, 503);
+    expect(logbook.recorded, isEmpty);
+    expect(
+      logged.join('\n'),
+      allOf(
+        contains(TeamsRefusal.tokenKeyUnknown.reason),
+        isNot(contains('kid-chosen-by-sender')),
+      ),
+    );
   });
 
   test('refuses an activity from a tenant not allowed with 403', () async {

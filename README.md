@@ -372,9 +372,11 @@ from emitting approvals at all, would end approvals from Teams.
    tenant". Microsoft's signing keys come from the machine's keys file
    (above), never fetched for a request. While that file is missing,
    unreadable, more than 24 hours old or from ahead of the clock, every
-   delivery is answered 503 at the door. A token signed by a key Microsoft
-   published since the last fetch is refused 401 rather than 503, so
-   Teams doesn't resend it: also a gap still to close.
+   delivery is answered 503 at the door. A token signed by a key not in
+   the file is answered 503 too, since it may be a key Microsoft published
+   since the last fetch: Teams sends it again, and it is taken once a fetch
+   has brought the key in. That only helps if a fetch runs while Teams is
+   still resending, which a 12-hourly fetch mostly won't.
 
 ## Running the tests
 

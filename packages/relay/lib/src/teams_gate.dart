@@ -61,7 +61,14 @@ enum TeamsRefusal {
   tokenUnreadable(RefusalStatus.unauthorized, 'token is not a readable JWT'),
   tokenAlgorithm(RefusalStatus.unauthorized, 'token alg is not RS256'),
   tokenNamesNoKey(RefusalStatus.unauthorized, 'token names no key'),
-  tokenKeyUnknown(RefusalStatus.unauthorized, 'token key is not in the set'),
+
+  /// A 503, not a 401: a key Microsoft published since the last fetch is
+  /// unknown until the next one, and Teams sends a delivery again only
+  /// after a 5xx.
+  tokenKeyUnknown(
+    RefusalStatus.serviceUnavailable,
+    'token key is not in the set',
+  ),
   badSignature(RefusalStatus.unauthorized, 'bad signature'),
   tokenIssuer(RefusalStatus.unauthorized, 'token is not the Bot Connector\'s'),
   tokenAudience(
