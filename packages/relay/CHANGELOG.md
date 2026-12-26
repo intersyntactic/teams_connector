@@ -13,6 +13,8 @@ tagged `is_teams_relay-vX.Y.Z`, annotated, on main.
 - `TeamsEvent.conversationType` is a `TeamsConversationType` (`personal`,
   `groupChat`, `channel`). A type Teams doesn't name is left out of the
   record rather than refused, and is translated as not known, as before.
+- `tool/app_package.dart` is gone: an app package is made in the Teams
+  Developer Portal (see the README), and `json_schema` with it.
 
 ## 0.2.2
 
