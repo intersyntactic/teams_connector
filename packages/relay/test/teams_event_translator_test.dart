@@ -179,27 +179,90 @@ void main() {
       },
     );
 
-    test('says every message Teams delivers is for the agent, in every kind '
-        'of conversation', () {
-      WhetherForTheAgent forTheAgentIn(String conversationType) {
-        final activity = message();
-        activity['conversation'] = {
-          'id': 'a:1personal',
-          'conversationType': conversationType,
-          'tenantId': tenant,
+    group(
+      'says whether a message is for the agent from the message itself:',
+      () {
+        Map<String, Object?> mentioning(String id) => {
+          'type': 'mention',
+          'mentioned': {'id': id, 'name': 'Someone'},
+          'text': '<at>Someone</at>',
         };
-        final [r] = translateEach([activity]);
-        return (r as MessageSaid).forTheAgent;
-      }
+        Map<String, Object?> quotingPostBy(String senderId) => {
+          'type': 'quotedReply',
+          'quotedReply': {
+            'messageId': '1794611050347',
+            'senderId': senderId,
+            'senderName': 'Someone',
+            'preview': 'hi',
+          },
+        };
+        WhetherForTheAgent forTheAgent(
+          String? conversationType, [
+          List<Map<String, Object?>> entities = const [],
+        ]) {
+          final activity = message(text: '<at>Someone</at> hello');
+          activity['conversation'] = {
+            'id': 'a:1chat',
+            'conversationType': ?conversationType,
+            'tenantId': tenant,
+          };
+          activity['entities'] = entities;
+          final [r] = translateEach([activity]);
+          return (r as MessageSaid).forTheAgent;
+        }
 
-      for (final type in ['personal', 'groupChat', 'channel']) {
-        expect(
-          forTheAgentIn(type),
-          WhetherForTheAgent.everyMessageHereIsForTheAgent,
-          reason: type,
-        );
-      }
-    });
+        const bot = '28:$appId';
+        const anotherBot = '28:00000000-0000-0000-0000-0000000000aa';
+
+        test('everything in a one-to-one chat', () {
+          expect(
+            forTheAgent('personal'),
+            WhetherForTheAgent.everyMessageHereIsForTheAgent,
+          );
+        });
+
+        for (final type in ['groupChat', 'channel']) {
+          test('in a $type, by a mention of the bot it was delivered to', () {
+            expect(
+              forTheAgent(type, [mentioning(bot)]),
+              WhetherForTheAgent.mentionsTheAgent,
+            );
+            expect(
+              forTheAgent(type, [mentioning(anotherBot)]),
+              WhetherForTheAgent.notForTheAgent,
+            );
+            expect(
+              forTheAgent(type, [mentioning('29:1bea')]),
+              WhetherForTheAgent.notForTheAgent,
+            );
+          });
+
+          test('in a $type, by a quote of that bot\'s post', () {
+            expect(
+              forTheAgent(type, [quotingPostBy(bot)]),
+              WhetherForTheAgent.quotesAPostOfTheAgents,
+            );
+            expect(
+              forTheAgent(type, [quotingPostBy('29:1bea')]),
+              WhetherForTheAgent.notForTheAgent,
+            );
+          });
+
+          test('in a $type, not for the agent with neither', () {
+            expect(forTheAgent(type), WhetherForTheAgent.notForTheAgent);
+          });
+        }
+
+        test('not known with neither, where Teams names no kind', () {
+          expect(forTheAgent(null), WhetherForTheAgent.notKnown);
+          expect(forTheAgent('meeting'), WhetherForTheAgent.notKnown);
+          expect(
+            forTheAgent(null, [mentioning(bot)]),
+            WhetherForTheAgent.mentionsTheAgent,
+          );
+        });
+      },
+    );
 
     test('in a channel thread is in that thread, within its channel', () {
       // As a channel post arrived on 15 Nov: its conversation names the

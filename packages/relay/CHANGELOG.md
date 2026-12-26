@@ -13,6 +13,13 @@ tagged `is_teams_relay-vX.Y.Z`, annotated, on main.
 - `TeamsEvent.conversationType` is a `TeamsConversationType` (`personal`,
   `groupChat`, `channel`). A type Teams doesn't name is left out of the
   record rather than refused, and is translated as not known, as before.
+- Whether a message is for the agent is decided from the message: all of a
+  one-to-one chat; elsewhere `mentionsTheAgent` when it @mentions the bot
+  it was delivered to, `quotesAPostOfTheAgents` when it quotes that bot's
+  post, and `notForTheAgent` otherwise (`notKnown` where Teams names no
+  kind of conversation). It was `everyMessageHereIsForTheAgent` for every
+  message, true only while the app has no permission to read every
+  message.
 - `tool/app_package.dart` is gone: an app package is made in the Teams
   Developer Portal (see the README), and `json_schema` with it.
 

@@ -150,7 +150,10 @@ documentation or inference only).
   message arrives. Mention-only is from Microsoft's documentation: every
   group or channel message in the logbook mentions the bot, but no
   unmentioned post has been sent since the bot joined, so its absence is
-  unmeasured.
+  unmeasured. Nothing depends on it: the translator decides from each
+  message whether it is for the agent (it @mentions the bot, or quotes the
+  bot's post), so an app given those permissions sends the rest through as
+  not for the agent.
 - To be offered in a team at all, the manifest's bot must list the `team`
   scope. Measured on 15 Nov: without it, Teams showed only About, Share and
   Uninstall, and the admin centre's Add to team was greyed out.
@@ -209,10 +212,7 @@ signed in to the tenant that will publish it. Under App features, add a bot:
 register a new one, or enter the id of a bot already registered (CAM's is
 registered in Hart's tenant). Set its endpoint to the relay's address plus
 `/api/messages`, and give it the scopes it needs (personal, group chat,
-team). Don't give it a permission to read every message
-(`ChannelMessage.Read.Group`, `ChatMessage.Read.Chat`): the translator
-says every message Teams delivers is for the agent, which holds only while
-Teams delivers just what @mentions the bot. Then publish it to your own organisation from the portal, or download
+team). Then publish it to your own organisation from the portal, or download
 the app package and give it to the other tenant's Teams admin to upload. A
 package already uploaded is replaced only by one with a higher version.
 
