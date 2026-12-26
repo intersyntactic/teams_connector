@@ -7,6 +7,9 @@ tagged `is_teams_relay-vX.Y.Z`, annotated, on main.
 
 ## 0.2.2
 
+- The relay reads a body of at most 256 KiB
+  (`TeamsDeliveryCheck.maxBodyBytes`), where it took is_relay's default of
+  1 MiB. A larger body gets a 413 and is not recorded.
 - A token signed by a key not in the keys file gets a 503 where it got a
   401, so Teams sends the delivery again and a key Microsoft published
   since the last fetch doesn't lose it.

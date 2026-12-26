@@ -26,6 +26,13 @@ final class TeamsDeliveryCheck
     implements ChecksAndProjectsDeliveries<TeamsToken> {
   TeamsDeliveryCheck({required this.spec, required this.keys});
 
+  /// The largest body the relay reads, for `RelayServer`'s `maxBodyBytes`.
+  /// Teams caps a message at about 28 KB, and an activity carries it at most
+  /// twice (as `text` and again as an HTML attachment) with its entities;
+  /// this is about four times that. A larger body gets a 413, which Teams
+  /// treats as final.
+  static const maxBodyBytes = 256 * 1024;
+
   final TeamsSourceSpec spec;
 
   /// Read from the file the machine's key fetcher writes, never fetched:

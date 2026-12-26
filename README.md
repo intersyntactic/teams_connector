@@ -336,9 +336,11 @@ from emitting approvals at all, would end approvals from Teams.
 2. **The budget.** 12 seconds. Teams expects an answer within 15, which
    leaves 3 for the write and the answer.
 3. **The body cap and the write rate.** The write rate is bounded at 600 a
-   minute with bursts of 60. The body cap is is_relay's default of 1 MiB:
-   `packages/relay/bin/teams_relay.dart` doesn't set `maxBodyBytes`, though a Teams
-   activity is far smaller. That is a gap still to close.
+   minute with bursts of 60. The body cap is 256 KiB
+   (`TeamsDeliveryCheck.maxBodyBytes`): Teams caps a message at about 28 KB,
+   and an activity carries it at most twice with its entities. A larger
+   body gets a 413 and is not recorded. The cap is sized from Microsoft's
+   limit, not yet from a measured activity.
 4. **A delivery that gets a 5xx.** Teams resends anything it gets no
    answer to within 15 seconds, and a 5xx is expected to be resent the
    same way. That resend behaviour is what the code relies on; it has not
