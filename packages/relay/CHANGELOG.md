@@ -5,6 +5,12 @@ at 0.3.3, with `is_teams_posting` and `is_teams_vocabulary`; the entries
 below 0.1.0 are `is_teams_module`'s, which held all three. Each version is
 tagged `is_teams_relay-vX.Y.Z`, annotated, on main.
 
+## 0.2.2
+
+- The relay reads a body of at most 256 KiB
+  (`TeamsDeliveryCheck.maxBodyBytes`), where it took is_relay's default of
+  1 MiB. A larger body gets a 413 and is not recorded.
+
 ## 0.2.1
 
 - A projection with a field its case or part doesn't have is refused

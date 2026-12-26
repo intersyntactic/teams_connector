@@ -101,6 +101,7 @@ void main() {
       path: RelayPath.parse('/api/messages')!,
       budget: const Duration(seconds: 2),
       rate: WriteRateBound(perMinute: 600, burst: 60),
+      maxBodyBytes: TeamsDeliveryCheck.maxBodyBytes,
       now: () => now,
       log: logged.add,
     );
@@ -156,6 +157,32 @@ void main() {
     final (recordedKind, recordedEntry) = logbook.recorded.single;
     expect(recordedKind, kind.name);
     expect(recordedEntry, entry);
+  });
+
+  group('the body cap', () {
+    /// A message whose JSON body is exactly [bytes] long.
+    String messageOfLength(int bytes) {
+      final empty = utf8.encode(jsonEncode(message(text: ''))).length;
+      return jsonEncode(message(text: 'a' * (bytes - empty)));
+    }
+
+    test('records a message exactly at the cap', () async {
+      final (status, _, _) = await post(
+        null,
+        body: messageOfLength(TeamsDeliveryCheck.maxBodyBytes),
+      );
+      expect(status, 200);
+      expect(logbook.recorded, hasLength(1));
+    });
+
+    test('refuses a byte over the cap with 413, recording nothing', () async {
+      final (status, _, _) = await post(
+        null,
+        body: messageOfLength(TeamsDeliveryCheck.maxBodyBytes + 1),
+      );
+      expect(status, 413);
+      expect(logbook.recorded, isEmpty);
+    });
   });
 
   test('answers a card press with the acknowledgement once recorded', () async {
