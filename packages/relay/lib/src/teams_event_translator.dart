@@ -107,7 +107,7 @@ Translation? _read(TeamsEvent event) {
   };
   switch (event) {
     case TeamsMessage():
-      final key = EventKey.parse('message:${event.id}');
+      final key = EventKey.parse('message:${event.id.value}');
       // A message it can't refer to is one it can't read. Past that,
       // teamsSaid is null for a sender with no Entra id (a person the
       // trajectory can't name) or no words and no quote: nothing to admit.
@@ -130,7 +130,7 @@ Translation? _read(TeamsEvent event) {
         ),
       );
     case TeamsConversationUpdate():
-      final key = EventKey.parse('conversationUpdate:${event.id}');
+      final key = EventKey.parse('conversationUpdate:${event.id.value}');
       if (key == null) return null;
       // Teams names a joiner only by channel id, so only a bot can be
       // named; a join of no bot is nothing to admit.
@@ -149,7 +149,7 @@ Translation? _read(TeamsEvent event) {
         null => const NothingToAdmit(),
       };
     case TeamsCardAction(:final card?, :final actor?):
-      final key = EventKey.parse('invoke:${event.id}');
+      final key = EventKey.parse('invoke:${event.id.value}');
       final to = TeamsMessageRef.of(event.conversation, card)?.source;
       if (key == null || to == null) return null;
       ShownMessageJudged judged(VerdictOnShownMessage verdict) =>
@@ -199,15 +199,14 @@ Translation? _read(TeamsEvent event) {
 /// The kind of conversation Teams' `conversationType` names. A channel is
 /// [ConversationKind.notKnown], never public: a bot's activity doesn't say
 /// whether a channel is standard or private, and calling it public would
-/// claim what the translator can't see. A type Teams doesn't name, or none,
-/// is not known either.
-ConversationKind teamsConversationKind(String? conversationType) =>
-    // wire-ok: Teams' conversationType, read once here.
-    switch (conversationType) {
-      'personal' => ConversationKind.oneToOne,
-      'groupChat' => ConversationKind.groupChat,
-      _ => ConversationKind.notKnown,
-    };
+/// claim what the translator can't see. None is not known either.
+ConversationKind teamsConversationKind(
+  TeamsConversationType? conversationType,
+) => switch (conversationType) {
+  TeamsConversationType.personal => ConversationKind.oneToOne,
+  TeamsConversationType.groupChat => ConversationKind.groupChat,
+  TeamsConversationType.channel || null => ConversationKind.notKnown,
+};
 
 /// Whether a person or a bot sent [event], from the two patterns seen in
 /// what the relay records: a person's channel id `29:…` with an Entra

@@ -19,9 +19,9 @@ EntraObjectId? _entra(String s) => EntraObjectId.parse(s);
 List<TeamsEvent> _everyCase() {
   final common = (
     conversation: '19:chan@thread.tacv2;messageid=1794700000000',
-    id: '1794712228139',
+    id: _id('1794712228139'),
     tenant: 'tenant-1',
-    conversationType: 'channel',
+    conversationType: TeamsConversationType.channel,
     timestamp: '2026-11-15T09:45:11.000Z',
     from: _user('29:1ada'),
     fromAadObjectId: _entra('ada00000-0000-4000-8000-000000000001'),
@@ -80,7 +80,7 @@ List<TeamsEvent> _everyCase() {
     ),
     TeamsCardAction(
       conversation: common.conversation,
-      id: 'f:9001',
+      id: _id('f:9001'),
       serviceUrl: _url,
       bot: _bot,
       from: common.from,
@@ -90,7 +90,7 @@ List<TeamsEvent> _everyCase() {
     ),
     TeamsMessageActionOpen(
       conversation: common.conversation,
-      id: 'f:9002',
+      id: _id('f:9002'),
       serviceUrl: _url,
       bot: _bot,
       command: TeamsMessageAction.callSettings,
@@ -98,7 +98,7 @@ List<TeamsEvent> _everyCase() {
     ),
     TeamsMessageActionSubmit(
       conversation: common.conversation,
-      id: 'f:9003',
+      id: _id('f:9003'),
       serviceUrl: _url,
       bot: _bot,
       command: TeamsMessageAction.callSettings,
@@ -163,7 +163,7 @@ void main() {
     test('leaves out a field that is null or empty', () {
       final p = TeamsMessage(
         conversation: 'a:1',
-        id: '1',
+        id: _id('1'),
         serviceUrl: _url,
         bot: _bot,
       ).projection();
@@ -187,6 +187,11 @@ void main() {
     group('is refused when it', () {
       void refused(JsonObject p) =>
           expect(() => TeamsEvent.fromProjection(p), throwsFormatException);
+
+      test('has an id or a conversation type not in its form', () {
+        refused(_messageWith((p) => p['id'] = 'has space'));
+        refused(_messageWith((p) => p['conversationType'] = 'meeting'));
+      });
 
       test('is of another version, or none', () {
         refused(
@@ -348,7 +353,7 @@ void main() {
   test('the actor is the tenant and Entra user, in lower case', () {
     final said = TeamsMessage(
       conversation: 'a:1',
-      id: 'act-1',
+      id: _id('act-1'),
       serviceUrl: _url,
       bot: _bot,
       tenant: 'TENANT-1',
@@ -363,7 +368,7 @@ void main() {
   test('a bot is an actor too, by its app id, in lower case', () {
     final said = TeamsMessage(
       conversation: 'a:1',
-      id: 'act-1',
+      id: _id('act-1'),
       serviceUrl: _url,
       bot: _bot,
       tenant: 'TENANT-1',
@@ -375,7 +380,7 @@ void main() {
   test('an Entra user is a person, whatever the channel id', () {
     final said = TeamsMessage(
       conversation: 'a:1',
-      id: 'act-1',
+      id: _id('act-1'),
       serviceUrl: _url,
       bot: _bot,
       tenant: 'tenant-1',
@@ -391,7 +396,7 @@ void main() {
   test('no actor without a tenant, or with a sender that is neither', () {
     TeamsMessage sentBy({String? tenant, String? from}) => TeamsMessage(
       conversation: 'a:1',
-      id: 'a',
+      id: _id('a'),
       serviceUrl: _url,
       bot: _bot,
       tenant: tenant,
@@ -466,7 +471,7 @@ void main() {
     test('names an event by its conversation and id', () {
       final said = TeamsMessage(
         conversation: 'a:1',
-        id: '42',
+        id: _id('42'),
         serviceUrl: _url,
         bot: _bot,
       );
@@ -494,3 +499,5 @@ void main() {
     });
   });
 }
+
+TeamsActivityId _id(String s) => TeamsActivityId.parse(s)!;

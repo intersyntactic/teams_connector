@@ -652,11 +652,12 @@ void main() {
       );
     });
 
-    test('a message whose id can\'t make an event key', () {
-      expect(
-        translatedBytes(projectedBytes(fromBea('a' * 601))),
-        isA<Unreadable>(),
-      );
+    test('a recorded message whose id can\'t make an event key', () {
+      final p = jsonDecode(
+        utf8.decode(projectedBytes(fromBea('act-1'))),
+      ) as Map<String, Object?>; // cast-ok: our own projection's JSON
+      p['id'] = 'a' * 582;
+      expect(translatedBytes(utf8.encode(jsonEncode(p))), isA<Unreadable>());
     });
   });
 

@@ -43,14 +43,36 @@ void main() {
   });
 
   group('takes', () {
+    test('a conversation type Teams does not name, recorded without it', () {
+      final d = _gate({
+        ...message(),
+        'conversation': {
+          'id': 'a:1personal',
+          'conversationType': 'meeting',
+          'tenantId': tenant,
+        },
+      });
+      expect(_event(d).conversationType, isNull);
+    });
+
+    test('an activity id in each form Teams was seen to send, and at 581', () {
+      for (final id in [
+        '1798255969631',
+        'f:e940f5b3-5a26-168d-9898-39553b89ea6b',
+        '!' * 581,
+      ]) {
+        expect(_event(_gate({...message(), 'id': id})).id.value, id);
+      }
+    });
+
     test('a message in a one-to-one chat, with its text', () {
       final d = _gate(message());
       expect(_response(d), isNull);
       final said = _event(d) as TeamsMessage;
       expect(said.tenant, tenant);
       expect(said.conversation, 'a:1personal');
-      expect(said.conversationType, 'personal');
-      expect(said.id, '1730881234567');
+      expect(said.conversationType, TeamsConversationType.personal);
+      expect(said.id, TeamsActivityId.parse('1730881234567'));
       expect(said.serviceUrl, Uri.parse(serviceUrl));
       expect(said.timestamp, '2026-11-06T10:00:00.000Z');
       expect(said.from, TeamsUserId.parse('29:1ada'));
@@ -109,7 +131,7 @@ void main() {
         }..remove('text'),
       );
       final deleted = _event(d) as TeamsMessageDelete;
-      expect(deleted.id, '1730881234567');
+      expect(deleted.id, TeamsActivityId.parse('1730881234567'));
       expect(deleted.channelEventType, 'softDeleteMessage');
     });
 
@@ -782,6 +804,12 @@ void main() {
           refused(_gate(activity), TeamsRefusal.activityMalformed);
       Map<String, Object?> pressing(Map<String, Object?> action) =>
           cardAction()..['value'] = {'action': action};
+
+      test('an activity id outside printable ASCII, empty, or over 581', () {
+        for (final id in ['', 'has space', 'tab\there', 'é1', '1' * 582]) {
+          malformed({...message(), 'id': id});
+        }
+      });
 
       test('a sender whose ids are not in their form', () {
         malformed({

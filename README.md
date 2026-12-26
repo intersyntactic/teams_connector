@@ -328,7 +328,10 @@ from emitting approvals at all, would end approvals from Teams.
    sign-in token, a pre-authorised download link), so the relay records a
    closed projection, the `TeamsEvent`, and never the body. The projection
    keeps the activity's id and conversation, which the `EventKey` is built
-   from, and carries `teamsProjectionVersion`. It is built from the activity
+   from, and carries `teamsProjectionVersion`. An activity id that isn't 1
+   to 581 printable ASCII characters (`TeamsActivityId`) is refused as
+   malformed, so every id recorded makes an `EventKey`. Every id seen so
+   far is 13 digits or `f:` and a GUID. It is built from the activity
    alone, with no clock in it. An activity of a kind the module has no case
    for is refused unrecorded. A body that can't be decoded is recorded as
    `teamsUndecodableBodyProjection`, a fixed marker that says one came and
