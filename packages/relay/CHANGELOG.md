@@ -5,6 +5,15 @@ at 0.3.3, with `is_teams_posting` and `is_teams_vocabulary`; the entries
 below 0.1.0 are `is_teams_module`'s, which held all three. Each version is
 tagged `is_teams_relay-vX.Y.Z`, annotated, on main.
 
+## 0.3.0
+
+- `TeamsEvent.id` is a `TeamsActivityId`: 1 to 581 printable ASCII
+  characters, so the translator's event key is always in its form. The
+  gate refuses any other id as malformed, unrecorded.
+- `TeamsEvent.conversationType` is a `TeamsConversationType` (`personal`,
+  `groupChat`, `channel`). A type Teams doesn't name is left out of the
+  record rather than refused, and is translated as not known, as before.
+
 ## 0.2.2
 
 - The relay reads a body of at most 256 KiB

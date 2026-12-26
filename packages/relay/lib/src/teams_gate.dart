@@ -480,7 +480,8 @@ String? _tenant(JsonObject a, JsonObject conversation) =>
 /// recorded only by a case written here on purpose.
 ///
 /// Every part read is read whole into its type, or the activity is refused
-/// as malformed: nothing sent is left out of the event.
+/// as malformed: nothing sent is left out of the event, but for a
+/// conversation type Teams does not name.
 TeamsActivityTaken? _project(
   TeamsSourceSpec spec,
   JsonObject a,
@@ -488,10 +489,15 @@ TeamsActivityTaken? _project(
   String? tenant,
   JsonObject conversation,
 ) {
-  final id = a.string('id');
+  final id = _formed(TeamsActivityId.parse(a.string('id')));
   final conversationId = conversation.string('id');
   final serviceUrl = Uri.parse(a.string('serviceUrl'));
-  final conversationType = conversation.stringOrNull('conversationType');
+  // The one part not refused when Teams sends what it doesn't name: a
+  // kind of conversation it adds later must not lose people's messages, and
+  // an unnamed kind is translated as not known either way.
+  final conversationType = TeamsConversationType.parse(
+    conversation.stringOrNull('conversationType'),
+  );
   final timestamp = a.stringOrNull('timestamp');
   // Each id is read into its type here, where it enters, and nowhere after.
   final from = a.objectOrNull('from');

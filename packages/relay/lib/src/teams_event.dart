@@ -37,16 +37,15 @@ sealed class TeamsEvent {
   /// The conversation id.
   final String conversation;
 
-  /// `personal`, `groupChat` or `channel`.
-  final String? conversationType;
+  final TeamsConversationType? conversationType;
 
   /// The activity's id. Teams makes it unique only within [conversation],
   /// so [ref] is what names it, and a redelivery carries the same one.
-  final String id;
+  final TeamsActivityId id;
 
   /// This activity by where it was said; null when Teams' ids aren't the
   /// kind [TeamsMessageRef] takes.
-  TeamsMessageRef? get ref => TeamsMessageRef.of(conversation, id);
+  TeamsMessageRef? get ref => TeamsMessageRef.of(conversation, id.value);
 
   /// The Bot Connector endpoint for the conversation's region.
   final Uri serviceUrl;
@@ -88,11 +87,11 @@ sealed class TeamsEvent {
     _version: teamsProjectionVersion,
     _kindKey: _kind.asRecorded,
     'conversation': conversation,
-    'id': id,
+    'id': id.value,
     'serviceUrl': serviceUrl.toString(),
     'bot': bot.value,
     'tenant': ?tenant,
-    'conversationType': ?conversationType,
+    'conversationType': ?conversationType?.asSent,
     'timestamp': ?timestamp,
     'from': ?from?.value,
     'fromAadObjectId': ?fromAadObjectId?.value,
@@ -124,11 +123,14 @@ sealed class TeamsEvent {
       throw FormatException('a field no ${kind.asRecorded} has');
     }
     final conversation = p.string('conversation');
-    final id = p.string('id');
+    final id = _required(TeamsActivityId.parse(p.string('id')), 'id');
     final serviceUrl = Uri.parse(p.string('serviceUrl'));
     final bot = _required(BotAppId.parse(p.string('bot')), 'bot');
     final tenant = p.stringOrNull('tenant');
-    final conversationType = p.stringOrNull('conversationType');
+    final conversationType = switch (p.stringOrNull('conversationType')) {
+      final s? => _required(TeamsConversationType.parse(s), 'conversationType'),
+      null => null,
+    };
     final timestamp = p.stringOrNull('timestamp');
     final from = _userOrNull(p.stringOrNull('from'), 'from');
     final fromAadObjectId = switch (p.stringOrNull('fromAadObjectId')) {
@@ -859,4 +861,46 @@ enum InstallationAction {
   static final _byAsSent = {for (final a in values) a.asSent: a};
 
   static InstallationAction? parse(String? asSent) => _byAsSent[asSent];
+}
+
+/// The id Teams gives an activity, unique only within its conversation.
+/// One to 581 printable ASCII characters, `!` to `~`: the translator puts
+/// a kind before it (the longest, `conversationUpdate:`, is 19 characters)
+/// to make an event key, which may be at most 600 of them.
+final class TeamsActivityId {
+  const TeamsActivityId._(this.value);
+
+  final String value;
+
+  /// [s] as an activity id; null unless it is in the form above.
+  static TeamsActivityId? parse(String s) =>
+      _form.hasMatch(s) ? TeamsActivityId._(s) : null;
+
+  static final _form = RegExp(r'^[\x21-\x7e]{1,581}$');
+
+  @override
+  bool operator ==(Object other) =>
+      other is TeamsActivityId && other.value == value;
+
+  @override
+  int get hashCode => value.hashCode;
+
+  @override
+  String toString() => value;
+}
+
+/// The kind of conversation an activity came from, as Teams'
+/// `conversationType` names it.
+enum TeamsConversationType {
+  personal('personal'),
+  groupChat('groupChat'),
+  channel('channel');
+
+  const TeamsConversationType(this.asSent);
+
+  final String asSent;
+
+  static final _byAsSent = {for (final t in values) t.asSent: t};
+
+  static TeamsConversationType? parse(String? asSent) => _byAsSent[asSent];
 }
