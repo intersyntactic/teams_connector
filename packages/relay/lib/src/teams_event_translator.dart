@@ -121,9 +121,7 @@ Translation? _read(TeamsEvent event) {
           addressedTo: addressedTo,
           postEndpoint: postEndpoint,
           conversationKind: teamsConversationKind(event.conversationType),
-          // The app asks for no permission to read every message, so Teams
-          // delivers a bot only its one-to-one chats and what @mentions it.
-          forTheAgent: WhetherForTheAgent.everyMessageHereIsForTheAgent,
+          forTheAgent: teamsForTheAgent(event),
           byAPerson: teamsSaidByAPerson(event),
           key: key,
           node: node,
@@ -207,6 +205,31 @@ ConversationKind teamsConversationKind(
   TeamsConversationType.groupChat => ConversationKind.groupChat,
   TeamsConversationType.channel || null => ConversationKind.notKnown,
 };
+
+/// Whether [message] is for the agent, decided from the message itself,
+/// so no permission the app is given can make it wrong. Everything in a
+/// one-to-one chat is. Elsewhere it is when it @mentions the bot it was
+/// delivered to, or quotes one of that bot's posts, and otherwise it isn't.
+/// Where Teams doesn't say what kind of conversation it is, a message with
+/// neither is not known, since it may be a one-to-one chat.
+WhetherForTheAgent teamsForTheAgent(TeamsMessage message) {
+  if (message.conversationType == TeamsConversationType.personal) {
+    return WhetherForTheAgent.everyMessageHereIsForTheAgent;
+  }
+  bool isTheBot(TeamsUserId account) =>
+      BotAppId.ofChannelAccount(account) == message.bot;
+  if (message.mentions.any(
+    (m) => m is TeamsMentionOfAccount && isTheBot(m.id),
+  )) {
+    return WhetherForTheAgent.mentionsTheAgent;
+  }
+  if (message.quote case final quote? when isTheBot(quote.senderId)) {
+    return WhetherForTheAgent.quotesAPostOfTheAgents;
+  }
+  return message.conversationType == null
+      ? WhetherForTheAgent.notKnown
+      : WhetherForTheAgent.notForTheAgent;
+}
 
 /// Whether a person or a bot sent [event], from the two patterns seen in
 /// what the relay records: a person's channel id `29:…` with an Entra
