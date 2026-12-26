@@ -162,6 +162,7 @@ Future<void> main() async {
     // Teams sends again after 15 seconds with no response.
     budget: const Duration(seconds: 12),
     rate: WriteRateBound(perMinute: 600, burst: 60),
+    maxBodyBytes: TeamsDeliveryCheck.maxBodyBytes,
   );
   final server = await HttpServer.bind(address, port);
   stdout.writeln('teams relay listening on ${address.address}:${server.port}');
