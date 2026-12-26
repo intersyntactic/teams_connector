@@ -204,22 +204,22 @@ shape's fields.
 
 ## Installing the bot in a tenant
 
-```
-dart run packages/relay/tool/app_package.dart --version 0.0.1 --settings-action "<app id>=CAM"   # build/cam.zip
-dart run packages/relay/tool/app_package.dart "<id 1>=researcher1" "<id 2>=reviewer1"           # one zip per bot
-```
+Make the app in the Teams Developer Portal (https://dev.teams.microsoft.com/apps),
+signed in to the tenant that will publish it. Under App features, add a bot:
+register a new one, or enter the id of a bot already registered (CAM's is
+registered in Hart's tenant). Set its endpoint to the relay's address plus
+`/api/messages`, and give it the scopes it needs (personal, group chat,
+team). Don't give it a permission to read every message
+(`ChannelMessage.Read.Group`, `ChatMessage.Read.Chat`): the translator
+says every message Teams delivers is for the agent, which holds only while
+Teams delivers just what @mentions the bot. Then publish it to your own organisation from the portal, or download
+the app package and give it to the other tenant's Teams admin to upload. A
+package already uploaded is replaced only by one with a higher version.
 
-`--settings-action` adds "Call settings" to a message's "..." menu. Its
-dialog is the Adaptive Card the relay reads from `TEAMS_SETTINGS_DIALOG`.
-
-Set the bot's endpoint to the relay's address plus `/api/messages`, upload
-the zip in the tenant's Teams, and message the bot. To replace a
-package already uploaded, build it with a higher version: Teams refuses one
-that isn't.
-
-The icon is a trajectory drawn as a transit map: the trajectory in gold from
-its root to its tip, two new trajectories launched from its nodes, and every node
-a station coloured by who wrote it, people and agents alike.
+To offer "Call settings" in a message's "..." menu, add a message extension
+with an action command whose id is `callSettings`, for the message context,
+that fetches its dialog from the bot. The dialog is the Adaptive Card the
+relay reads from `TEAMS_SETTINGS_DIALOG`.
 
 ## Running the relay
 

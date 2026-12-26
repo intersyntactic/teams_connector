@@ -35,7 +35,6 @@ jobs:
       - run: |
           dart compile exe bin/teams_relay.dart -o "$RUNNER_TEMP/teams_relay"
           dart compile exe bin/fetch_teams_keys.dart -o "$RUNNER_TEMP/fetch_teams_keys"
-          dart compile exe tool/app_package.dart -o "$RUNNER_TEMP/app_package"
         working-directory: packages/relay
       - run: dart compile exe bin/teams_post_drawing.dart -o "$RUNNER_TEMP/teams_post_drawing"
         working-directory: packages/posting
