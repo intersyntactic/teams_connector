@@ -243,11 +243,10 @@ Map<String, Object?> manifest(
   },
   'name': {'short': name, 'full': name},
   'description': {
-    'short': 'Take part in intersyntactic journeys from Teams.',
+    'short': 'Work with $name from Teams.',
     'full':
-        'Shows what a journey asks of you as a card. Approve it, say not '
-        'yet, propose a correction, or comment, and the journey takes it in '
-        'as a node on its path.',
+        'Message $name in a chat or a channel. In a group chat or a channel, '
+        '@mention $name so it sees the message.',
   },
   'icons': {'color': 'color.png', 'outline': 'outline.png'},
   'accentColor':
