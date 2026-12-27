@@ -53,12 +53,12 @@ enum TeamsPostShape {
   /// heading. The agent's words come last, in a shaded box, so they can't
   /// pass for the account above them.
   ///
-  /// Each text is a TextRun, which reads no markdown, so what is approved
-  /// is what is seen. It is never a CodeBlock, which Teams cuts to ten lines
-  /// until the reader expands it. Its `ApprovalCardContent` already shows
-  /// each hidden character as a mark; [teamsApprovalExactTable] keeps
-  /// the client from changing how the rest reads. The limits in [teamsApprovalMaxLengths] keep every card
-  /// that fits this shape within [teamsMessageByteCap].
+  /// Each text is a TextRun, never a TextBlock, which every client reads as
+  /// markdown, nor a CodeBlock, which Teams cuts to ten lines until the
+  /// reader expands it. Its `ApprovalCardContent` already shows each hidden
+  /// character as a mark; [teamsApprovalTextTable] keeps the client from
+  /// changing how the rest reads. The limits in [teamsApprovalMaxLengths]
+  /// keep every card that fits this shape within [teamsMessageByteCap].
   ///
   /// Each button carries a secret of its own, which the flight director
   /// fills in after the check, so a press can't be forged by someone who
@@ -94,15 +94,7 @@ enum TeamsPostShape {
         'maxRequestsPerPost': teamsPostMaxMessages,
       },
       approvalCard => {
-        'escapeTables': {
-          teamsApprovalReasonTable: {'{': '{$_zeroWidthSpace'},
-          teamsApprovalExactTable: {
-            '{': '{$_zeroWidthSpace',
-            ' ': ' $_zeroWidthSpace',
-            '\n': '↵\n',
-            '↵': '⟨U+21B5⟩',
-          },
-        },
+        'escapeTables': {teamsApprovalTextTable: _approvalTextTable},
         'templates': _approvalTemplates,
         'maxRequestsPerPost': 1,
       },
@@ -261,21 +253,45 @@ final _templates = <String, Object?>{
   }),
 };
 
-/// What keeps two characters of an approval card's text apart, unseen. It is
-/// the shape's alone: an approval card's texts can't hold one themselves.
-const _zeroWidthSpace = '\u200b';
+/// The escape table for every text of an approval card.
+const teamsApprovalTextTable = 'approval';
 
-/// The escape table for the agent's reason on an approval card. Every `{` is
-/// kept apart from the next, since a card shows `{{DATE(...)}}` and
-/// `{{TIME(...)}}` as a date or time in place of what was written.
-const teamsApprovalReasonTable = 'reason';
+/// A left-to-right mark: it draws as nothing, and keeps the words either side
+/// of it in the order they are written.
+const _leftToRightMark = '\u200e';
 
-/// The escape table for an approval card's account and action, which must
-/// read exactly as written: [teamsApprovalReasonTable]'s, and each space is
-/// kept apart from the next, so a run can't shrink to one; each line end is
-/// marked `↵`, so a value can't pass for a line of its own; and a `↵` in the
-/// text is shown by its code point, so it can't pass for a line end.
-const teamsApprovalExactTable = 'exact';
+/// What keeps a client from showing an approval card's text as anything but
+/// what it is.
+///
+/// - Hebrew and Arabic words with only spaces, punctuation or digits between
+///   them are drawn right to left, which can swap two paths or two amounts.
+///   A [_leftToRightMark] after each separator keeps them in order.
+/// - A TextRun should read no markup, but Microsoft's renderers do: the iOS
+///   one reads markdown, iOS and Android decode `&lt;` and its kind, and
+///   every one shows `{{DATE(...)}}` as a date. The same mark, after each
+///   character that can open markup, stops it from being read as such.
+///
+/// The marks are the shape's alone: an approval card's texts can't hold one
+/// themselves.
+final _approvalTextTable = {
+  for (final separator in _separators.split(''))
+    separator: '$separator$_leftToRightMark',
+  // The iOS renderer reads `*` as markdown whatever is beside it.
+  '*': '∗$_leftToRightMark',
+  '∗': '⟨U+2217⟩',
+  // No client drops a no-break space, from a run or at the edge of a line.
+  // The zero-width space lets the line wrap after it.
+  ' ': '\u00a0\u200b$_leftToRightMark',
+  // So a value can't pass for a line of its own.
+  '\n': '↵\n$_leftToRightMark',
+  '↵': '⟨U+21B5⟩',
+};
+
+/// ASCII's punctuation and symbols but `*`, then the common ones beyond it
+/// that can stand between two right-to-left words.
+const _separators =
+    r'''!"#$%&'()+,-./:;<=>?@[\]^_`{|}~'''
+    '،؛؟٪٫٬۔־׀׃–—…«»“”‘’•·×÷€£';
 
 /// The most UTF-16 code units each text of an approval card holds, once
 /// escaped. A unit is at most three bytes of the message, so the three and
@@ -366,14 +382,14 @@ final _approvalTemplates = <String, Object?>{
   'what': _richText('what_run'),
   'what_run': _approvalText(
     source: 'whatItDoes',
-    table: teamsApprovalExactTable,
+    table: teamsApprovalTextTable,
     maxLength: teamsApprovalMaxLengths.whatItDoes,
   ),
   'change_heading': _approvalHeading(teamsApprovalHeadings.change),
   'change': _richText('change_run'),
   'change_run': _approvalText(
     source: 'change',
-    table: teamsApprovalExactTable,
+    table: teamsApprovalTextTable,
     maxLength: teamsApprovalMaxLengths.change,
     monospace: true,
   ),
@@ -386,7 +402,7 @@ final _approvalTemplates = <String, Object?>{
   'why': _richText('why_run'),
   'why_run': _approvalText(
     source: 'why',
-    table: teamsApprovalReasonTable,
+    table: teamsApprovalTextTable,
     maxLength: teamsApprovalMaxLengths.why,
   ),
   'approve': _verdictButton(

@@ -11,7 +11,7 @@ r5: a post is data checked by the flight director, and core names no
 platform.
 
 - On is_conversation_vocabulary ^0.17.0 and is_web_request_vocabulary
-  ^0.14.0.
+  ^0.15.0.
 - `teamsPlatform`, Teams' `PlatformName`, with `teamsServiceUrlPin` and
   `teamsConversationPin`.
 - `teamsPostEndpoint` returns a `PostEndpoint` pinning the activity's
@@ -33,9 +33,10 @@ platform.
   Refuse on, one message. It shows the flight director's account
   (`whatItDoes`), the action (`change`), then the agent's reason (`why`) in
   a shaded box, each whole, in that order, under a fixed heading. Texts are
-  TextRuns, which read no markdown. In the account and the action each line
-  end is marked `↵` and a run of spaces can't shrink to one, and nowhere can
-  `{{DATE(...)}}` be shown as a date. Each button's `data` carries its own secret
+  TextRuns, escaped by `teamsApprovalTextTable`, which stops what
+  Microsoft's renderers would redraw (markdown on iOS, `&lt;` on iOS and
+  Android, `{{DATE(...)}}` everywhere), keeps right-to-left words in their
+  order and every space in place, and marks each line end `↵`. Each button's `data` carries its own secret
   (`teamsCardSecretField`), which the grant fills in.
   `teamsApprovalMaxLengths` limits each text so any card that fits the
   shape fits one message.

@@ -215,6 +215,25 @@ void main() {
     expect(logged.join('\n'), isNot(contains(cardSecret)));
   });
 
+  test('works the sha256 out itself, whatever hash a press brings', () async {
+    final theirs = ApprovalCardSecret.parse('0c' * 32)!.sha256.hex;
+    final press = cardAction();
+    final value = press['value']! as Map<String, Object?>; // cast-ok: fixture
+    final action = value['action']! as Map<String, Object?>; // cast-ok: fixture
+    for (final at in [press, value, action]) {
+      at['secretSha256'] = theirs;
+    }
+    action['data'] = {'secret': cardSecret, 'secretSha256': theirs};
+    expect((await post(press)).$1, 200);
+    expect(recordedText(), isNot(contains(theirs)));
+    expect(
+      recordedText(),
+      contains(ApprovalCardSecret.parse(cardSecret)!.sha256.hex),
+    );
+    action['data'] = {'secretSha256': theirs};
+    expect((await post(press)).$1, 400);
+  });
+
   group("keeps nothing of a card Teams hands back, its buttons' secrets "
       'least of all, when the card comes', () {
     final card = {

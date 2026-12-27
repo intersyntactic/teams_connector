@@ -37,10 +37,9 @@ import 'package:is_teams_vocabulary/is_teams_vocabulary.dart'
     show
         CardActionVerb,
         TeamsPostShape,
-        teamsApprovalExactTable,
         teamsApprovalHeadings,
         teamsApprovalMaxLengths,
-        teamsApprovalReasonTable,
+        teamsApprovalTextTable,
         teamsCardSecretField,
         teamsMessageByteCap,
         teamsPostMaxMessages;
@@ -113,28 +112,20 @@ List<Map<String, Object?>>? _approvalCard(
   PostShape shape,
   ApprovalCardContent content,
 ) {
-  String? shown(TextSource source, String table, int maxLength) {
-    final text = shape.escapeTables[EscapeTableName.parse(table)!]!
+  String? shown(TextSource source, int maxLength) {
+    final text = shape
+        .escapeTables[EscapeTableName.parse(teamsApprovalTextTable)!]!
         .escape(textSlotSources(shape, content, source)!.single)
-        .text; // the card's shape holds both tables, and a card every source
+        .text; // the card's shape holds the table, and a card every source
     return text.length > maxLength ? null : text;
   }
 
   final whatItDoes = shown(
     TextSource.whatItDoes,
-    teamsApprovalExactTable,
     teamsApprovalMaxLengths.whatItDoes,
   );
-  final change = shown(
-    TextSource.change,
-    teamsApprovalExactTable,
-    teamsApprovalMaxLengths.change,
-  );
-  final why = shown(
-    TextSource.why,
-    teamsApprovalReasonTable,
-    teamsApprovalMaxLengths.why,
-  );
+  final change = shown(TextSource.change, teamsApprovalMaxLengths.change);
+  final why = shown(TextSource.why, teamsApprovalMaxLengths.why);
   if (whatItDoes == null || change == null || why == null) return null;
   return [
     _message(

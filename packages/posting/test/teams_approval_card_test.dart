@@ -100,8 +100,8 @@ Map<String, Object?> cardOf(Map<String, Object?> activity) =>
 Map<String, Object?> runOf(Object? richText) =>
     objectOf(listAt(objectOf(richText), 'inlines').single);
 
-/// What a card shows, top to bottom, less the zero-width spaces the shape
-/// puts between characters.
+/// What a card shows, top to bottom, as a person reads it: less the marks the
+/// shape's table adds, which draw as nothing.
 List<String> shownBy(JsonObject body) {
   final shown = <String>[];
   void walk(Object? value) {
@@ -117,7 +117,13 @@ List<String> shownBy(JsonObject body) {
   }
 
   listAt(cardOf(plain(body)), 'body').forEach(walk);
-  return [for (final text in shown) text.replaceAll('\u200b', '')];
+  return [
+    for (final text in shown)
+      text
+          .replaceAll(RegExp('[\u200b\u200e]'), '')
+          .replaceAll('\u00a0', ' ')
+          .replaceAll('∗', '*'),
+  ];
 }
 
 WhyNotDrawn? refusal(AnswerToPostGrant answer) => switch (answer) {
@@ -182,29 +188,74 @@ void main() {
       expect(shownBy(body)[1], 'Deletes notes.txt↵\nA backup is kept');
     });
 
-    test('leaves no text a client would rewrite as a date or a time', () {
-      const date = 'Due {{DATE(2026-12-27T13:37:42+05:30,SHORT)}} {{{TIME(x)}}';
-      final content = approval(why: date, whatItDoes: date, change: date);
+    test('leaves nothing a client reads as markup, in any text', () {
+      // What Microsoft's renderers rewrite: markdown on iOS, entities on iOS
+      // and Android, dates everywhere.
+      const markup =
+          r'rm /a/*.log [ok](https://evil.example) __b__ \* &lt;x '
+          '{{DATE(2026-12-27T13:37:42Z,SHORT)}}\n- a\n1. b\n+ c';
+      final content = approval(why: markup, whatItDoes: markup, change: markup);
       final body = drawnBody(content);
-      for (final at in [1, 3, 5]) {
-        expect(shownBy(body)[at], date);
+      final runs = [
+        for (final at in [1, 3])
+          runOf(listAt(cardOf(plain(body)), 'body')[at])['text'],
+        runOf(
+          listAt(objectOf(listAt(cardOf(plain(body)), 'body')[4]), 'items')[1],
+        )['text'],
+      ];
+      // An ASCII symbol is markup only beside what follows it, so each has a
+      // left-to-right mark after it, and there is no `*` at all.
+      final open = RegExp(r'''[!-/:-@\[-`{-~](?!\u200e)|\*''');
+      for (final run in runs) {
+        expect('$run', isNot(contains(open)));
       }
-      expect(jsonEncode(body), isNot(contains('{{D')));
-      expect(jsonEncode(body), isNot(contains('{{T')));
+      for (final at in [1, 3, 5]) {
+        expect(shownBy(body)[at], markup.replaceAll('\n', '↵\n'));
+      }
       expect(granted(content, [body]), isTrue);
     });
 
-    test('puts no two spaces of the account or the action side by side, so '
-        'a client can\'t join them into one', () {
-      final content = approval(change: '  a  b   ', whatItDoes: 'c    d');
-      final body = drawnBody(content);
-      expect(shownBy(body)[3], '  a  b   ');
-      expect(shownBy(body)[1], 'c    d');
-      for (final at in [1, 3]) {
-        final run = runOf(listAt(cardOf(plain(body)), 'body')[at]);
-        expect(run['text'], isNot(contains('  ')));
+    test('shows a look-alike of its own star by its code point', () {
+      expect(shownBy(drawnBody(approval(change: 'a∗b')))[3], 'a⟨U+2217⟩b');
+    });
+
+    test('holds no space a client may drop or join, each with a place to '
+        'wrap after it', () {
+      final body = drawnBody(approval(change: ' a  b\n c '));
+      final run = runOf(listAt(cardOf(plain(body)), 'body')[3])['text'];
+      expect('$run', isNot(contains(' ')));
+      expect(RegExp('\u00a0\u200b\u200e').allMatches('$run'), hasLength(5));
+    });
+
+    test('puts a left-to-right mark after everything that can stand between '
+        'two right-to-left words, so none change places', () {
+      for (final between in [
+        ' ',
+        '/',
+        '-',
+        '.',
+        ',',
+        ':',
+        ';',
+        '_',
+        '=',
+        '(',
+        '"',
+        '&',
+        '|',
+        '*',
+        '\n',
+        '،',
+        '؛',
+        '־',
+        '–',
+        '…',
+        '«',
+      ]) {
+        final body = drawnBody(approval(change: 'אב$betweenגד'));
+        final run = '${runOf(listAt(cardOf(plain(body)), 'body')[3])['text']}';
+        expect(run, endsWith('\u200eגד'), reason: between);
       }
-      expect(granted(content, [body]), isTrue);
     });
 
     test('shows data hidden after a word, however it is hidden', () {
