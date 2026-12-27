@@ -11,3 +11,22 @@ workspace:
   - packages/vocabulary
   - packages/relay
   - packages/posting
+
+# r5 is held for Nick: these come out when each package publishes.
+dependency_overrides:
+  is_conversation_vocabulary:
+    git:
+      url: https://github.com/intersyntactic/conversation_vocabulary
+      ref: 9c58691761b27fbde94db5cc3be4644a97fea4f0
+  is_relayed_event_vocabulary:
+    git:
+      url: https://github.com/intersyntactic/relayed_event_vocabulary
+      ref: 0c6244357b5d62f50e0420474792b219105f2e38
+  is_node_vocabulary:
+    git:
+      url: https://github.com/intersyntactic/node_vocabulary
+      ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b
+  is_relay:
+    git:
+      url: https://github.com/intersyntactic/relay
+      ref: d9869d8d7d1f39c44e4db32a718eeb3ff0431fdf

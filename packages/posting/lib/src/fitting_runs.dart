@@ -43,8 +43,8 @@ int endOfLongestRunThatFits(int start, bool Function(int end) fitsUpTo) {
 /// which joined back with what was cut between them give [text] again. Cut
 /// at a blank line where one does, else at a line break, else between
 /// characters, never inside one. One part when [text] fits whole, empty or
-/// not. Throws an [ArgumentError] on reaching a part that would have to be
-/// less than one character.
+/// not. Where even one character doesn't fit, that character is a part of
+/// its own, which doesn't fit: the caller checks what it draws.
 Iterable<String> splitTextToFitLazily(
   String text,
   bool Function(String part) fits,
@@ -88,8 +88,9 @@ Iterable<String> _runs(
   }
 }
 
-/// [line] cut between characters into the longest runs that [fits]. A
-/// character is a Unicode code point, so no cut lands inside one.
+/// [line] cut between characters into the longest runs that [fits], or a
+/// single character where even that doesn't. A character is a Unicode code
+/// point, so no cut lands inside one.
 Iterable<String> _byCharacters(String line, bool Function(String) fits) sync* {
   final characters = line.runes.toList();
   String joined(int from, int end) =>
@@ -101,15 +102,7 @@ Iterable<String> _byCharacters(String line, bool Function(String) fits) sync* {
       from,
       (end) => end <= characters.length && fits(joined(from, end)),
     );
-    final run = joined(from, end);
-    if (!fits(run)) {
-      throw ArgumentError.value(
-        run,
-        'fits',
-        'refuses even one character, so nothing can be cut to fit it',
-      );
-    }
-    yield run;
+    yield joined(from, end);
     start = end;
   }
 }

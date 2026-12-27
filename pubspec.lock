@@ -45,10 +45,10 @@ packages:
     dependency: transitive
     description:
       name: checked_json
-      sha256: "15c3884f6bc7517623f53cfc4c37f9038b2955a8dac732eaa28ecc5231b339de"
+      sha256: "4a04af5a4cdf8746ac309bf60346af23089187e007ea88311d503a2849935907"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.6"
+    version: "0.7.7"
   cli_config:
     dependency: transitive
     description:
@@ -170,13 +170,14 @@ packages:
     source: hosted
     version: "0.2.1"
   is_conversation_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_conversation_vocabulary
-      sha256: f441e1b4a28fcd2c8cc8b6920c15349b9f457a7049ef669475f7a69651b093c0
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.14.1"
+      path: "."
+      ref: "9c58691761b27fbde94db5cc3be4644a97fea4f0"
+      resolved-ref: "9c58691761b27fbde94db5cc3be4644a97fea4f0"
+      url: "https://github.com/intersyntactic/conversation_vocabulary"
+    source: git
+    version: "0.17.0"
   is_logbook_client:
     dependency: transitive
     description:
@@ -202,13 +203,14 @@ packages:
     source: hosted
     version: "0.10.0"
   is_node_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_node_vocabulary
-      sha256: "1b4dc782228a9224ba6cf8c6ce9ba8853cd49ace57f153b2a93c4a13ecc664d3"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.1.0"
+      path: "."
+      ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b
+      resolved-ref: b72c08e2b372c36e44e9b1444f9ef4c65dcf799b
+      url: "https://github.com/intersyntactic/node_vocabulary"
+    source: git
+    version: "0.1.1"
   is_outcome_vocabulary:
     dependency: transitive
     description:
@@ -217,22 +219,32 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.5.0"
+  is_refusal_vocabulary:
+    dependency: transitive
+    description:
+      name: is_refusal_vocabulary
+      sha256: "644f60d4c47622c461170e824ac1e3a1758e99698945d481fbfa2b24ad14a78c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.0"
   is_relay:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_relay
-      sha256: "244815329f80c508e6149a998cae98403ead17efe7627e6675bc516a851c948a"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.23.0"
+      path: "."
+      ref: d9869d8d7d1f39c44e4db32a718eeb3ff0431fdf
+      resolved-ref: d9869d8d7d1f39c44e4db32a718eeb3ff0431fdf
+      url: "https://github.com/intersyntactic/relay"
+    source: git
+    version: "0.25.0"
   is_relayed_event_vocabulary:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: is_relayed_event_vocabulary
-      sha256: "190d7fc74e120b7f2186074ddd32c9131c72e7b1e1bbb878c4974075ec753b9e"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.12.0"
+      path: "."
+      ref: "0c6244357b5d62f50e0420474792b219105f2e38"
+      resolved-ref: "0c6244357b5d62f50e0420474792b219105f2e38"
+      url: "https://github.com/intersyntactic/relayed_event_vocabulary"
+    source: git
+    version: "0.13.0"
   is_trajectory_os_user_vocabulary:
     dependency: transitive
     description:

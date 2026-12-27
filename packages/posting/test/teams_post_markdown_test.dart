@@ -21,7 +21,7 @@ List<Map<String, Object?>> _body(Map<String, Object?> activity) {
 
 /// The card body of [text] drawn as one message, no footer.
 List<Map<String, Object?>> _drawn(String text) =>
-    _body(drawTeamsPost(text, trajectory: trajectory).single);
+    _body(teamsPostMessages(text, trajectory: trajectory)!.single);
 
 /// A table element's cell texts, row by row, the header first.
 List<List<String>> _cellTexts(Map<String, Object?> table) => [
@@ -136,7 +136,10 @@ void main() {
     test('a ~~~ fence, a longer closing fence and an indented opening all '
         'close it', () {
       expect(_drawn('~~~\na\n~~~~').single['codeSnippet'], 'a');
-      expect(_drawn('  ```\n  b\n   c\n  ```').single['codeSnippet'], 'b\n c');
+      expect(
+        _drawn('  ```\n  b\n   c\n  ```').single['codeSnippet'],
+        '  b\n   c',
+      );
     });
 
     test('a fence never closed runs to the end of the reply', () {
@@ -146,15 +149,30 @@ void main() {
   });
 
   group('a table', () {
-    test('pads a short row and cuts a long one to the header, and reads '
-        r'\| as a pipe', () {
-      final [table] = _drawn(
-        ['a | b', '-|-', '1', r'2 | x\|y | extra'].join('\n'),
-      );
+    test('pads a short row to the header', () {
+      final [table] = _drawn(['a | b', '-|-', '1', '2 | y'].join('\n'));
       expect(_cellTexts(table), [
         ['a', 'b'],
         ['1', ''],
-        ['2', 'x|y'],
+        ['2', 'y'],
+      ]);
+    });
+
+    test('with a row longer than the header is drawn as it was written, '
+        'since the card would lose the rest', () {
+      const source = 'a | b\n-|-\n2 | y | extra';
+      expect(_drawn(source), [
+        {'type': 'TextBlock', 'text': source, 'wrap': true},
+      ]);
+    });
+
+    test(r'with a \| in a cell is drawn as it was written, since the cell '
+        'would show a pipe the model never wrote', () {
+      const source =
+          '| a | b |\n| - | - |\n'
+          r'| x\|y | z |';
+      expect(_drawn(source), [
+        {'type': 'TextBlock', 'text': source, 'wrap': true},
       ]);
     });
 
@@ -184,13 +202,13 @@ void main() {
           '| a | b |',
           '| - | - |',
           r'| C:\\| next |',
-          r'| x\|y | z\\ |',
+          r'| y | z\\ |',
         ].join('\n'),
       );
       expect(_cellTexts(table), [
         ['a', 'b'],
         [r'C:\\', 'next'],
-        ['x|y', r'z\\'],
+        ['y', r'z\\'],
       ]);
     });
 
@@ -223,8 +241,9 @@ void main() {
     expect(_drawn('```\rcode\r```').single['codeSnippet'], 'code');
   });
 
-  test('splitToFit refuses a fit that no single character meets', () {
-    expect(() => splitToFit('xy', (_) => false), throwsArgumentError);
+  test('splitToFit gives each character alone where none fits, for the '
+      'caller to refuse', () {
+    expect(splitToFit('xy', (_) => false), ['x', 'y']);
   });
 
   group('a long reply', () {
@@ -233,11 +252,11 @@ void main() {
       final lines = [
         for (var i = 0; i < 200; i++) i % 7 == 0 ? '' : 'x = $i  # ${'y' * 40}',
       ];
-      final messages = drawTeamsPost(
+      final messages = teamsPostMessages(
         '```py\n${lines.join('\n')}\n```',
         trajectory: trajectory,
         byteCap: 4000,
-      );
+      )!;
       expect(messages.length, greaterThan(1));
       final code = [
         for (final m in messages) ...[
@@ -257,11 +276,12 @@ void main() {
 
     test('cuts a table between rows, each piece with the header', () {
       final rows = [for (var i = 0; i < 120; i++) '| $i | ${'z' * 40} |'];
-      final messages = drawTeamsPost(
+      final messages = teamsPostMessages(
         ['| n | text |', '| - | - |', ...rows].join('\n'),
         trajectory: trajectory,
         byteCap: 4000,
-      );
+        maxMessages: 100,
+      )!;
       expect(messages.length, greaterThan(1));
       final tables = [
         for (final m in messages) ...[
@@ -282,11 +302,11 @@ void main() {
         'to fit, header included', () {
       final wide = 'h' * 5000;
       final source = '| $wide | b |\n| - | - |\n| 1 | 2 |';
-      final messages = drawTeamsPost(
+      final messages = teamsPostMessages(
         source,
         trajectory: trajectory,
         byteCap: 4000,
-      );
+      )!;
       final elements = [for (final m in messages) ..._body(m)];
       expect({for (final e in elements) e['type']}, {'TextBlock'});
       for (final m in messages) {
@@ -295,14 +315,16 @@ void main() {
       expect(elements.map((e) => e['text']).join(), contains(wide));
     });
 
-    test('a split table falls back to its rows as written, escapes and '
-        'alignment kept', () {
-      final rows = [for (var i = 0; i < 120; i++) '| $i | x\\|y ${'z' * 40} |'];
-      final messages = drawTeamsPost(
+    test('a split table falls back to its lines as written, the first piece '
+        'with its header, a later one its rows alone, so each is a run of '
+        'the post', () {
+      final rows = [for (var i = 0; i < 120; i++) '| $i | ${'z' * 40} |'];
+      final messages = teamsPostMessages(
         ['| n | text |', '| :- | --: |', ...rows].join('\n'),
         trajectory: trajectory,
         byteCap: 4000,
-      );
+        maxMessages: 100,
+      )!;
       final fallbacks = [
         for (final m in messages) ...[
           for (final e in _body(m))
@@ -311,20 +333,27 @@ void main() {
         ],
       ];
       expect(fallbacks.length, greaterThan(1));
-      for (final f in fallbacks) {
-        expect(f, startsWith('| n | text |\n| :- | --: |\n'));
+      expect(fallbacks.first, startsWith('| n | text |\n| :- | --: |\n'));
+      for (final f in fallbacks.skip(1)) {
+        expect(f, isNot(contains('| n | text |')));
       }
-      expect([for (final f in fallbacks) ...f.split('\n').skip(2)], rows);
+      expect(
+        [
+          fallbacks.first.split('\n').skip(2).join('\n'),
+          ...fallbacks.skip(1),
+        ].join('\n'),
+        rows.join('\n'),
+      );
     });
 
     test('a table with a row too wide for any message is drawn as its text, '
         'header and all', () {
       final source = '| n | text |\n| - | - |\n| 1 | ${'w' * 6000} |';
-      final messages = drawTeamsPost(
+      final messages = teamsPostMessages(
         source,
         trajectory: trajectory,
         byteCap: 4000,
-      );
+      )!;
       final elements = [for (final m in messages) ..._body(m)];
       expect({for (final e in elements) e['type']}, {'TextBlock'});
       expect(elements.first['text'], startsWith('| n | text |'));
@@ -333,23 +362,23 @@ void main() {
       }
     });
 
-    test('refuses a cap on messages below one, and a byte cap the card '
-        'itself overfills', () {
+    test('draws nothing for a cap on messages below one, or a byte cap '
+        'the card itself overfills', () {
       expect(
-        () => drawTeamsPost('hi', trajectory: trajectory, maxMessages: 0),
-        throwsArgumentError,
+        teamsPostMessages('hi', trajectory: trajectory, maxMessages: 0),
+        isNull,
       );
       expect(
-        () => drawTeamsPost('hi', trajectory: trajectory, byteCap: 100),
-        throwsArgumentError,
+        teamsPostMessages('hi', trajectory: trajectory, byteCap: 100),
+        isNull,
       );
     });
 
     test('puts several small blocks in one message', () {
-      final messages = drawTeamsPost(
+      final messages = teamsPostMessages(
         '# A\ntext\n```\ncode\n```',
         trajectory: trajectory,
-      );
+      )!;
       expect(messages, hasLength(1));
       expect(_body(messages.single), hasLength(3));
     });

@@ -10,8 +10,9 @@ environment:
   sdk: ^3.13.0
 
 dependencies:
-  is_conversation_vocabulary: ^0.14.0
-  is_web_address_vocabulary: ^0.4.2
+  checked_json: ^0.7.7
+  is_conversation_vocabulary: ^0.17.0
+  is_web_request_vocabulary: ^0.14.0
 
 dev_dependencies:
   analyzer: ^14.7.0

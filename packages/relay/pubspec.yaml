@@ -15,11 +15,11 @@ executables:
   fetch-teams-keys: fetch_teams_keys
 
 dependencies:
-  checked_json: ^0.7.6
-  is_conversation_vocabulary: ^0.14.0
-  is_node_vocabulary: ^0.1.0
-  is_relay: ^0.23.0
-  is_relayed_event_vocabulary: ^0.12.0
+  checked_json: ^0.7.7
+  is_conversation_vocabulary: ^0.17.0
+  is_node_vocabulary: ^0.1.1
+  is_relay: ^0.25.0
+  is_relayed_event_vocabulary: ^0.13.0
   is_teams_vocabulary: ^0.2.0
   pointycastle: ^4.0.0
 

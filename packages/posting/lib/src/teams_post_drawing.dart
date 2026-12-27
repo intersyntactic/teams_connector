@@ -2,92 +2,105 @@
 /// going out.
 ///
 /// A post is drawn as an Adaptive Card per message, its text in it, and at
-/// the bottom a footer saying the turn and how full the model's context is,
-/// with "Close trajectory" in the card's menu. A post too long for one
-/// message is split across several, in order, and only the last carries
-/// the footer, the menu and any note that the post was cut off.
+/// the bottom of the last a footer saying the turn and how full the
+/// model's context is, with "Close trajectory" in the card's menu. A post
+/// too long for one message is split across several, in order. One that
+/// needs more than [teamsPostMaxMessages] is refused, never cut off.
 ///
-/// This package is the one place these bytes are made: [drawTeamsPost]
-/// draws them, and `TeamsPostRequests` turns them into the requests that
-/// post them, to the conversation's post endpoint as the logbook recorded
-/// it.
+/// [drawTeamsPost] answers a granted post with the bodies it draws, which
+/// the flight director checks against [TeamsPostShape] before sending.
 library;
 
 import 'dart:convert';
 
-import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show CutOffModelOutput, ModelOutput, ModelUsage;
-import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
+import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show
+        AnswerToPostGrant,
+        DrawnPost,
+        PostContent,
+        PostEndpoint,
+        PostShape,
+        RefusedToDraw,
+        WhyNotDrawn,
+        textSlotSources;
+import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
+import 'package:is_node_vocabulary/is_node_vocabulary.dart'
+    show EntryId, TrajectoryId;
+import 'package:is_teams_vocabulary/is_teams_vocabulary.dart'
+    show
+        CardActionVerb,
+        TeamsPostShape,
+        teamsMessageByteCap,
+        teamsPostMaxMessages;
 
 import 'fitting_runs.dart';
-
-import 'package:is_teams_vocabulary/is_teams_vocabulary.dart'
-    show CardActionVerb;
-
 import 'teams_post_markdown.dart';
 
-/// The most a message may weigh, encoded, by Microsoft's docs: about 28 KB.
-/// Not yet measured against Teams.
-const teamsMessageByteCap = 28000;
-
-/// The most messages one post goes out as. Past it the post is cut off at
-/// the last message, which says so: each message is up to
-/// [teamsMessageByteCap], and every byte sent is kept in the logbook too.
-const teamsPostMaxMessages = 10;
-
-/// [output], the model's, as the Teams messages it goes out as, in posting order, each
-/// [teamsMessageByteCap] or less once encoded, at most
-/// [teamsPostMaxMessages], the last closing [trajectory]. Always at least
-/// one.
-List<Map<String, Object?>> teamsPostActivities(
-  ModelOutput output, {
+/// The bodies of the Bot Connector requests that post [content] to [to]
+/// under [shape], for the post granted at [post] in [trajectory]; or a
+/// refusal when [shape] is none of [TeamsPostShape]'s or doesn't admit
+/// [to] (`unknownShape`), or the post needs more than
+/// [teamsPostMaxMessages] messages or a piece that no message can hold
+/// (`tooLong`). Never throws.
+///
+/// The text and the footer are each of [textSlotSources], the strings the
+/// check holds every text slot against, so each text a card holds is a
+/// run of one of them.
+AnswerToPostGrant drawTeamsPost({
   required TrajectoryId trajectory,
-  int byteCap = teamsMessageByteCap,
-}) => drawTeamsPost(
-  output.text,
-  trajectory: trajectory,
-  footer: switch (output.usage) {
-    final usage? => contextFooter(usage),
-    null => null,
-  },
-  cutOff: output is CutOffModelOutput,
-  byteCap: byteCap,
-  maxMessages: teamsPostMaxMessages,
-);
+  required EntryId post,
+  required PostShape shape,
+  required PostEndpoint to,
+  required PostContent content,
+}) {
+  RefusedToDraw refused(WhyNotDrawn why) =>
+      RefusedToDraw(trajectory: trajectory, post: post, why: why);
+
+  if (TeamsPostShape.of(shape) == null ||
+      to.platform != shape.platform ||
+      !shape.admitsPins(to.pinMap)) {
+    return refused(WhyNotDrawn.unknownShape);
+  }
+  // Teams' shapes join no footer to the text, so the text and the footer
+  // are sources of their own, in that order.
+  final [text, ...footer] = textSlotSources(shape, content);
+  final messages = teamsPostMessages(
+    text,
+    trajectory: trajectory,
+    footer: footer.firstOrNull,
+  );
+  if (messages == null) return refused(WhyNotDrawn.tooLong);
+  return DrawnPost.of(
+    trajectory: trajectory,
+    post: post,
+    bodies: [for (final message in messages) JsonObject.of(message)],
+  )!; // teamsPostMessages draws at least one message
+}
 
 /// The post [text] drawn for Teams: the messages it shows as, in posting
-/// order, each [byteCap] or less once encoded, the last carrying [footer],
-/// the menu that closes [trajectory] and, when [cutOff] or when it takes
-/// more than [maxMessages], a note that it was cut off. Always at least
-/// one. Pure: the same inputs draw the same bytes.
-///
-/// Throws an [ArgumentError] when [maxMessages] is below one, or when
-/// [byteCap] can't hold the card with [footer] and a piece cut down to one
-/// character, in the part of the post it cuts: the messages drawn and a
-/// little past the last of them, which a post cut off never goes beyond.
-List<Map<String, Object?>> drawTeamsPost(
+/// order, each [byteCap] or less once encoded, the last carrying [footer]
+/// and the menu that closes [trajectory]. Always at least one; null when
+/// it would take more than [maxMessages], or a piece won't fit a message
+/// however it is cut, such as beside a footer too big for one. Pure: the
+/// same inputs draw the same bytes.
+List<Map<String, Object?>>? teamsPostMessages(
   String text, {
   required TrajectoryId trajectory,
   String? footer,
-  bool cutOff = false,
   int byteCap = teamsMessageByteCap,
-  int? maxMessages,
+  int maxMessages = teamsPostMaxMessages,
 }) {
-  if (maxMessages != null && maxMessages < 1) {
-    throw ArgumentError.value(maxMessages, 'maxMessages', 'is below one');
-  }
-  bool fitsAsLast(List<PostMarkdownBlock> body, {required bool cut}) =>
-      _encodesWithin(
-        _activity(body, closes: trajectory, cutOff: cut, footer: footer),
-        byteCap,
-      );
-  // Every message is weighed as the last would be, footer and all, and with
-  // the cut-off note whenever the post could be cut, so one that fits
-  // stays fitting wherever it lands, the last place included.
-  final weighCut = cutOff || maxMessages != null;
-  bool fits(PostMarkdownBlock block) => fitsAsLast([block], cut: weighCut);
-  // Pieces are cut only as messages need them, so of a long post past
-  // maxMessages only the few pieces that end the last message are cut.
+  if (maxMessages < 1) return null;
+  bool fitsAsLast(List<PostMarkdownBlock> body) => _encodesWithin(
+    _activity(body, closes: trajectory, footer: footer),
+    byteCap,
+  );
+  // Every message is weighed as the last would be, footer and all, so one
+  // that fits stays fitting wherever it lands, the last place included.
+  bool fits(PostMarkdownBlock block) => fitsAsLast([block]);
+  // Pieces are cut only as messages need them, so a post past maxMessages
+  // costs about what maxMessages of it do.
   final unread = postMarkdownBlocks(text)
       .expand((block) => fits(block) ? [block] : block.splitToFit(fits))
       .iterator;
@@ -100,36 +113,29 @@ List<Map<String, Object?>> drawTeamsPost(
   }
 
   final messages = <List<PostMarkdownBlock>>[];
-  var cut = cutOff;
   var start = 0;
   while (cutAtLeast(start + 1)) {
-    // A piece left over once maxMessages are full is a message too many.
-    if (maxMessages != null && messages.length == maxMessages) {
-      cut = true;
-      break;
-    }
+    if (messages.length == maxMessages) return null;
     final from = start;
     final end = endOfLongestRunThatFits(
       from,
-      (end) =>
-          cutAtLeast(end) &&
-          fitsAsLast(pieces.sublist(from, end), cut: weighCut),
+      (end) => cutAtLeast(end) && fitsAsLast(pieces.sublist(from, end)),
     );
+    // The first piece of a message is in it whether it fits or not: one
+    // that doesn't is a piece no message can hold.
+    if (end == from + 1 && !fits(pieces[from])) return null;
     messages.add(pieces.sublist(from, end));
     start = end;
   }
   if (messages.isEmpty) messages.add(const []);
-  return [
+  final drawn = [
     for (var i = 0; i < messages.length; i++)
       i == messages.length - 1
-          ? _activity(
-              messages[i],
-              closes: trajectory,
-              cutOff: cut,
-              footer: footer,
-            )
-          : _activity(messages[i], closes: null, cutOff: false, footer: null),
+          ? _activity(messages[i], closes: trajectory, footer: footer)
+          : _activity(messages[i], closes: null, footer: null),
   ];
+  // Only a footer alone too big for a message reaches here unfitting.
+  return drawn.every((m) => _encodesWithin(m, byteCap)) ? drawn : null;
 }
 
 /// The footer under a post: `3.7 · context 152k of 200k (76%)`, with each
@@ -229,15 +235,13 @@ final class _PastByteCap implements Exception {
 }
 
 /// One message: an Adaptive Card 1.5, the shape that rendered in every
-/// tenant tried, holding [blocks], then the cut-off note and the [footer]
-/// when there are any. A post's last message [closes] its trajectory:
+/// tenant tried, holding [blocks], then the [footer] when there is one. A post's last message [closes] its trajectory:
 /// "Close trajectory" as a secondary action, which Teams draws in the
 /// card's overflow menu rather than as a button, its data naming the
 /// trajectory. A press is read as [CardActionVerb.close].
 Map<String, Object?> _activity(
   List<PostMarkdownBlock> blocks, {
   required TrajectoryId? closes,
-  required bool cutOff,
   required String? footer,
 }) => {
   'type': 'message',
@@ -250,13 +254,6 @@ Map<String, Object?> _activity(
         'version': '1.5',
         'body': [
           for (final block in blocks) block.cardElement,
-          if (cutOff)
-            {
-              'type': 'TextBlock',
-              'text': '(post cut off)',
-              'wrap': true,
-              'isSubtle': true,
-            },
           if (footer != null)
             {
               'type': 'TextBlock',
