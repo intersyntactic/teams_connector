@@ -52,23 +52,6 @@ void main() {
       expect(shape.textSlots.every((slot) => slot.nonEmpty), isTrue);
     });
 
-    test('of an approval card shows every character this SDK knows as a '
-        'control or a format one, but tab and line feed', () {
-      final unseen = RegExp(r'[\p{Cc}\p{Cf}]', unicode: true);
-      bool listed(int rune) => hiddenCharacterRanges.any(
-        (range) => range.$1 <= rune && rune <= range.$2,
-      );
-      expect([
-        for (var rune = 0; rune <= 0x10FFFF; rune++)
-          if ((rune < 0xD800 || rune > 0xDFFF) &&
-              rune != 0x09 &&
-              rune != 0x0A &&
-              unseen.hasMatch(String.fromCharCode(rune)) &&
-              !listed(rune))
-            rune.toRadixString(16),
-      ], isEmpty);
-    });
-
     test(
       'holds only runs of the post in its text slots, never a card text',
       () {

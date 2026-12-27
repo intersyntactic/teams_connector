@@ -98,6 +98,9 @@ Map<String, Object?> message({
   'text': text,
 };
 
+/// The secret the button in [cardAction] carries.
+final cardSecret = '0a' * 32;
+
 Map<String, Object?> cardAction() => {
   ...message(id: 'f:9001'),
   'type': 'invoke',
@@ -107,7 +110,7 @@ Map<String, Object?> cardAction() => {
     'action': {
       'type': 'Action.Execute',
       'verb': 'approve',
-      'data': {'node': 'example-3'},
+      'data': {'secret': cardSecret},
     },
     'trigger': 'manual',
   },

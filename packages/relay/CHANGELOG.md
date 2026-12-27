@@ -24,6 +24,11 @@ r5: one entry per event, raw bytes kept apart.
   `ServerAssignedMessageId`: the press's `replyToId`, which is the `id` the
   Bot Connector gave the post, exactly as the post's grant records it. It
   was `<conversation>|<id>`. A Close still names its message that way.
+- An Approve or a Refuse carries its button's secret. The gate hashes it
+  while it builds the projection, so only the sha256 is recorded, on
+  `ShownMessageJudged.approvalCardSecretSha256`. One with no secret in its
+  form is refused with a 400, logged as `card press without a secret`, and
+  not recorded. The projection is version 4.
 - Tests: every delivery translated twice names the same events
   (`compareEventIdentities`), and every entry it writes reads back as
   Teams'.

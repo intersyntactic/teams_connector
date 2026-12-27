@@ -4,12 +4,11 @@ library;
 
 import 'package:checked_json/checked_json.dart' show JsonObject, JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show PostShape;
+    show CardButton, PostShape;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show CreationReadingRule, JsonFieldName, JsonKey, JsonPath, RefusingStatus;
 
 import 'card_action_verb.dart';
-import 'hidden_characters.dart';
 import 'teams_code_language.dart';
 import 'teams_post_endpoint.dart';
 
@@ -56,10 +55,14 @@ enum TeamsPostShape {
   ///
   /// Each text is a TextRun, which reads no markdown, so what is approved
   /// is what is seen. It is never a CodeBlock, which Teams cuts to ten lines
-  /// until the reader expands it. A character that can't be seen is shown
-  /// by its code point, and each line end in the action is marked. The
-  /// limits in [teamsApprovalMaxLengths] keep every card that fits this shape
-  /// within [teamsMessageByteCap].
+  /// until the reader expands it. Its `ApprovalCardContent` already shows
+  /// each hidden character as a mark, and each line end in the action is
+  /// marked here. The limits in [teamsApprovalMaxLengths] keep every card
+  /// that fits this shape within [teamsMessageByteCap].
+  ///
+  /// Each button carries a secret of its own, which the flight director
+  /// fills in after the check, so a press can't be forged by someone who
+  /// hasn't seen the card, and a Refuse seen in transit approves nothing.
   approvalCard;
 
   /// This shape as JSON, the data Nick signs off.
@@ -92,8 +95,8 @@ enum TeamsPostShape {
       },
       approvalCard => {
         'escapeTables': {
-          teamsApprovalWordsTable: shownHiddenCharacters,
-          teamsApprovalChangeTable: {...shownHiddenCharacters, '\n': '↵\n'},
+          teamsApprovalWordsTable: <String, Object?>{},
+          teamsApprovalChangeTable: {'\n': '↵\n', '↵': '⟨U+21B5⟩'},
         },
         'templates': _approvalTemplates,
         'maxRequestsPerPost': 1,
@@ -253,17 +256,22 @@ final _templates = <String, Object?>{
   }),
 };
 
-/// The escape table for an approval card's words: hidden characters shown.
+/// The escape table for an approval card's words: as given.
 const teamsApprovalWordsTable = 'words';
 
-/// The escape table for an approval card's action: hidden characters shown,
-/// and each line end marked, so a line can't pass for part of another.
+/// The escape table for an approval card's action: each line end marked with
+/// `↵`, so a line can't pass for part of another, and a `↵` in the action
+/// itself shown by its code point, so it can't pass for a line end.
 const teamsApprovalChangeTable = 'change';
 
 /// The most UTF-16 code units each text of an approval card holds, once
 /// escaped. A unit is at most three bytes of the message, so the three and
 /// the card around them always fit in [teamsMessageByteCap].
 const teamsApprovalMaxLengths = (whatItDoes: 2000, change: 5600, why: 1000);
+
+/// The field of a verdict button's `data` that holds its secret, which the
+/// relay reads back from a press.
+const teamsCardSecretField = 'secret';
 
 /// The headings of an approval card, above the text each names.
 const teamsApprovalHeadings = (
@@ -303,12 +311,20 @@ Map<String, Object?> _richText(String run) => _object({
   'inlines': _list([run], 1, 1),
 });
 
-Map<String, Object?> _verdictButton(String title, CardActionVerb verb) =>
-    _object({
-      'type': _literal('Action.Execute'),
-      'title': _literal(title),
-      'verb': _literal(verb.asSent),
-    });
+/// A button whose press the relay reads as [verb], carrying [button]'s
+/// secret.
+Map<String, Object?> _verdictButton(
+  String title,
+  CardActionVerb verb,
+  CardButton button,
+) => _object({
+  'type': _literal('Action.Execute'),
+  'title': _literal(title),
+  'verb': _literal(verb.asSent),
+  'data': _object({
+    teamsCardSecretField: {'cardSecret': button.wire},
+  }),
+});
 
 final _approvalTemplates = <String, Object?>{
   'activity': _object({
@@ -360,7 +376,12 @@ final _approvalTemplates = <String, Object?>{
     table: teamsApprovalWordsTable,
     maxLength: teamsApprovalMaxLengths.why,
   ),
-  'approve': _verdictButton('Approve', CardActionVerb.approve),
-  // The relay reads this verb as a HeldOffVerdict, which refuses the action.
-  'refuse': _verdictButton('Refuse', CardActionVerb.notYet),
+  'approve': _verdictButton(
+    'Approve',
+    CardActionVerb.approve,
+    CardButton.approve,
+  ),
+  // The relay reads this verb as a HeldOffVerdict, which the flight director
+  // takes as a refusal that ends the card.
+  'refuse': _verdictButton('Refuse', CardActionVerb.notYet, CardButton.refuse),
 };

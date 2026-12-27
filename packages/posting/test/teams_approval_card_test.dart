@@ -11,6 +11,8 @@ import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show EntryId, TrajectoryId;
 import 'package:is_teams_posting/is_teams_posting.dart';
 import 'package:is_teams_vocabulary/is_teams_vocabulary.dart';
+import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
+    show TextRequestBody;
 import 'package:test/test.dart';
 
 final trajectory = TrajectoryId.parse('a1' * 32)!;
@@ -25,7 +27,7 @@ ApprovalCardContent approval({
   String why = 'so I can answer the customer',
   String whatItDoes = 'Posts one message to WhatsApp as enspyr-whatsapp',
   String change = '{"to": "+61400000000", "text": "Hello"}',
-}) => ApprovalCardContent(
+}) => ApprovalCardContent.showing(
   why: PostText.parse(why)!,
   whatItDoes: PostText.parse(whatItDoes)!,
   change: PostText.parse(change)!,
@@ -40,12 +42,17 @@ AnswerToPostGrant draw(ApprovedText content, {PostShape? under}) =>
       content: content,
     );
 
+final secrets = ApprovalCardSecrets.of(
+  approve: ApprovalCardSecret.parse('0a' * 32)!,
+  refuse: ApprovalCardSecret.parse('0b' * 32)!,
+)!;
+
 JsonObject drawnBody(ApprovedText content) => switch (draw(content)) {
   DrawnPost(:final bodies) => bodies.single,
   RefusedToDraw(:final why) => fail('refused: ${why.wire}'),
 };
 
-bool granted(ApprovedText content, List<JsonObject> bodies) =>
+GrantToPost? grantOf(ApprovedText content, List<JsonObject> bodies) =>
     GrantToPost.of(
       shape: cardShape,
       to: to,
@@ -57,8 +64,23 @@ bool granted(ApprovedText content, List<JsonObject> bodies) =>
         post: grantEntry,
         bodies: bodies,
       )!,
-    ) !=
-    null;
+      cardSecrets: secrets,
+    );
+
+bool granted(ApprovedText content, List<JsonObject> bodies) =>
+    grantOf(content, bodies) != null;
+
+/// The text of the one request that sends [content]'s card.
+String sentBodyOf(ApprovedText content) {
+  final grant = grantOf(content, [drawnBody(content)])!;
+  final sending =
+      grant.sending
+          as PostSentAsWebRequests; // cast-ok: Teams' shape posts by web
+  return switch (sending.requests.single.proposed.body) {
+    TextRequestBody(:final text) => text,
+    final other => fail('not text: $other'),
+  };
+}
 
 /// [value], a JSON object this package drew.
 Map<String, Object?> objectOf(Object? value) =>
@@ -143,18 +165,48 @@ void main() {
       expect(granted(content, [body]), isTrue);
     });
 
-    test('shows hidden and reordering characters by code point, and marks '
-        'each line end of the action', () {
-      final content = approval(
-        why: 'a\u200bb',
-        whatItDoes: 'x\u202ey',
-        change: 'rm a\r\nrm b\u2066c',
-      );
+    test('marks each line end of the action, and a typed mark by its code '
+        'point', () {
+      final content = approval(change: 'rm a\nrm b # ↵ rm c');
       final body = drawnBody(content);
-      expect(shownBy(body)[5], 'a⟨U+200B⟩b');
-      expect(shownBy(body)[1], 'x⟨U+202E⟩y');
-      expect(shownBy(body)[3], 'rm a↵\nrm b⟨U+2066⟩c');
+      expect(shownBy(body)[3], 'rm a↵\nrm b # ⟨U+21B5⟩ rm c');
       expect(granted(content, [body]), isTrue);
+    });
+
+    test('shows data hidden after a word, however it is hidden', () {
+      for (final hidden in [
+        // Variation selectors: 256 of them, so one can stand for any byte.
+        String.fromCharCodes([for (var b = 0; b < 16; b++) 0xFE00 + b]),
+        String.fromCharCodes([for (var b = 0; b < 240; b++) 0xE0100 + b]),
+        '\u{E0041}\u200b\u202e\u2066\u180b\u3164\u00a0\u3000\t\r',
+      ]) {
+        final content = approval(change: 'Hello$hidden');
+        final body = drawnBody(content);
+        final shown = shownBy(body)[3];
+        expect('⟨U+'.allMatches(shown).length, hidden.runes.length);
+        expect(shown.runes.toSet().intersection(hidden.runes.toSet()), isEmpty);
+        expect(granted(content, [body]), isTrue);
+      }
+    });
+
+    test('is drawn with no secret, and sent with each button its own, in its '
+        'data alone', () {
+      final content = approval();
+      final both = [secrets.approve.hex, secrets.refuse.hex];
+      final drawn = jsonEncode(drawnBody(content));
+      expect(both.where(drawn.contains), isEmpty);
+      final sent = objectOf(jsonDecode(sentBodyOf(content)));
+      final actions = [
+        for (final a in listAt(cardOf(sent), 'actions')) objectOf(a),
+      ];
+      expect(
+        [for (final a in actions) (a['verb'], objectOf(a['data'])['secret'])],
+        [('approve', secrets.approve.hex), ('notyet', secrets.refuse.hex)],
+      );
+      for (final action in actions) {
+        action.remove('data');
+      }
+      expect(both.where(jsonEncode(sent).contains), isEmpty);
     });
 
     test('with every text at its limit, in three-byte characters, is drawn, '
@@ -164,12 +216,10 @@ void main() {
         whatItDoes: '語' * teamsApprovalMaxLengths.whatItDoes,
         change: '語' * teamsApprovalMaxLengths.change,
       );
-      final body = drawnBody(content);
       expect(
-        utf8.encode(jsonEncode(body)).length,
+        utf8.encode(sentBodyOf(content)).length,
         lessThanOrEqualTo(teamsMessageByteCap),
       );
-      expect(granted(content, [body]), isTrue);
     });
 
     test('is refused, too long, when any one text passes its limit, counted '
@@ -238,6 +288,18 @@ void main() {
       'Refuse sending approve': (a) {
         objectOf(listAt(cardOf(a), 'actions')[1])['verb'] = 'approve';
       },
+      'Refuse carrying the secret that approves': (a) {
+        final actions = listAt(cardOf(a), 'actions');
+        objectOf(actions[1])['data'] = objectOf(actions[0])['data'];
+      },
+      'a button with no secret': (a) {
+        objectOf(listAt(cardOf(a), 'actions')[0]).remove('data');
+      },
+      'a secret of its own choosing': (a) {
+        objectOf(listAt(cardOf(a), 'actions')[0])['data'] = {
+          'secret': 'cc' * 32,
+        };
+      },
       'no Refuse': (a) => listAt(cardOf(a), 'actions').removeLast(),
       'a second card': (a) {
         final attachments = listAt(a, 'attachments');
@@ -256,12 +318,6 @@ void main() {
         expect(granted(content, [body]), isFalse);
       });
     }
-    test('a hidden character left hidden', () {
-      final hiding = approval(change: 'a\u202eb');
-      final activity = plain(drawnBody(hiding));
-      runOf(listAt(cardOf(activity), 'body')[3])['text'] = 'a\u202eb';
-      expect(granted(hiding, [JsonValue.parse(activity).asObject()]), isFalse);
-    });
     test('sent twice', () {
       final body = drawnBody(content);
       expect(granted(content, [body, body]), isFalse);

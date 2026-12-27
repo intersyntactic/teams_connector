@@ -147,20 +147,27 @@ Translation? _read(TeamsEvent event) {
       // the post, which Teams sends back as the press's `replyToId`.
       final post = ServerAssignedMessageId.parse(card);
       if (key == null || to == null || post == null) return null;
-      ShownMessageJudged judged(VerdictOnShownMessage verdict) =>
-          ShownMessageJudged(
-            addressInExternalSystem: address,
-            containingAddress: containingAddress,
-            addressedTo: addressedTo,
-            postEndpoint: postEndpoint,
-            from: actor,
-            key: key,
-            to: post,
-            verdict: verdict,
-          );
+      // Null with no secret, which the gate never records for a verdict.
+      Translation? judged(VerdictOnShownMessage verdict) =>
+          switch (event.secretSha256) {
+            final secretSha256? => Translated(
+              ShownMessageJudged(
+                addressInExternalSystem: address,
+                containingAddress: containingAddress,
+                addressedTo: addressedTo,
+                postEndpoint: postEndpoint,
+                from: actor,
+                key: key,
+                to: post,
+                verdict: verdict,
+                approvalCardSecretSha256: secretSha256,
+              ),
+            ),
+            null => null,
+          };
       return switch (event.verb) {
-        CardActionVerb.approve => Translated(judged(const ApprovedVerdict())),
-        CardActionVerb.notYet => Translated(judged(const HeldOffVerdict())),
+        CardActionVerb.approve => judged(const ApprovedVerdict()),
+        CardActionVerb.notYet => judged(const HeldOffVerdict()),
         // A Close names the trajectory its post was in; one that names
         // none closes nothing.
         CardActionVerb.close => switch (event.trajectory) {

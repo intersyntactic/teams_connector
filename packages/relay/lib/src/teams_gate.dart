@@ -37,6 +37,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show ApprovalCardSecret;
 import 'package:is_relay/is_relay.dart' show RefusalStatus;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:pointycastle/api.dart';
@@ -93,6 +95,10 @@ enum TeamsRefusal {
     'recipient is not the bot the token is for',
   ),
   tenantNotAllowed(RefusalStatus.forbidden, 'tenant not allowed'),
+
+  /// An Approve or a Refuse whose button carried no secret in its form.
+  /// Refused, not acknowledged, so nobody believes it counted.
+  verdictWithoutSecret(RefusalStatus.badRequest, 'card press without a secret'),
 
   /// Authentic, but not one of [TeamsEvent]'s cases, so there is nothing
   /// the relay may record of it.
@@ -482,7 +488,7 @@ String? _tenant(JsonObject a, JsonObject conversation) =>
 /// Every part read is read whole into its type, or the activity is refused
 /// as malformed: nothing sent is left out of the event, but for a
 /// conversation type Teams does not name.
-TeamsActivityTaken? _project(
+TeamsGateDecision? _project(
   TeamsSourceSpec spec,
   JsonObject a,
   BotAppId bot,
@@ -631,6 +637,13 @@ TeamsActivityTaken? _project(
         final t? => _formed(TrajectoryId.parse(t)),
         null => null,
       },
+      // Hashed here, so the secret itself is never recorded or logged.
+      secretSha256: switch (action
+          ?.objectOrNull('data')
+          ?.raw(teamsCardSecretField)) {
+        final String secret => ApprovalCardSecret.parse(secret)?.sha256,
+        _ => null,
+      },
     );
   }
 
@@ -673,7 +686,14 @@ TeamsActivityTaken? _project(
         channelEventType: channelEventType,
       ),
     ),
-    ('invoke', 'adaptiveCard/action') => _cardActionTaken(spec, cardAction()),
+    ('invoke', 'adaptiveCard/action') => switch (cardAction()) {
+      TeamsCardAction(
+        verb: CardActionVerb.approve || CardActionVerb.notYet,
+        secretSha256: null,
+      ) =>
+        const TeamsActivityRefused(TeamsRefusal.verdictWithoutSecret),
+      final press => _cardActionTaken(spec, press),
+    },
     ('invoke', 'composeExtension/fetchTask') => switch ((
       TeamsMessageAction.parse(value()?.stringOrNull('commandId')),
       spec.callSettingsDialog,

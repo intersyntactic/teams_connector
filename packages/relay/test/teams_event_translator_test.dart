@@ -7,6 +7,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AddressInExternalSystem,
+        ApprovalCardSecret,
         ConversationKind,
         DrawnPost,
         GrantToPost,
@@ -545,6 +546,10 @@ void main() {
       expect(responded.from, ada);
       expect(responded.to.value, '1730881000000');
       expect(responded.verdict, isA<ApprovedVerdict>());
+      expect(
+        responded.approvalCardSecretSha256,
+        ApprovalCardSecret.parse(cardSecret)!.sha256,
+      );
     });
 
     test('names the card by the id the Bot Connector gave the post, the same '
@@ -675,6 +680,7 @@ void main() {
       final forged = pressed('approve');
       ((forged['value']! as Map)['action']! as Map)['data'] = {
         'node': 'someone-elses',
+        'secret': cardSecret,
       };
       final [a] = translateEach([pressed('approve')]);
       final [b] = translateEach([forged]);

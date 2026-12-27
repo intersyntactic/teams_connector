@@ -320,7 +320,15 @@ captured token, every field of the activity is the holder's to write,
 agent_loop, and `MessageChanged.from` drives withdrawal. So whoever holds a
 captured token can approve, correct or withdraw in anyone's name.
 
-Nick accepted this on 2026-11-24. The owners are teams_module and
+An approval card narrows this for actions. Each of its buttons carries a
+secret of its own, made by the flight director for that card, and an
+approval counts only with that card's Approve secret (Nick, 2026-12-27). So
+a captured token alone can't approve an action. It still can for someone who
+can also read the card, or who controls the proxy or the bot's registered
+endpoint while a person presses. The relay records only the secret's
+sha256.
+
+Nick accepted the rest on 2026-11-24. The owners are teams_module and
 agent_loop. It is accepted because a capture needs the box itself (the TLS
 proxy, its logs, or the loopback hop from the proxy to the relay), and
 because the token expires. The alternative, stopping a sender-only source

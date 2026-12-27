@@ -17,11 +17,11 @@ dependency_overrides:
   is_conversation_vocabulary:
     git:
       url: https://github.com/intersyntactic/conversation_vocabulary
-      ref: faa39dd64a16d7ec42238bab7c6327f289a71abe
+      ref: ad724bc4a4c617b1f1d55938bd1e15ccd7896a32
   is_relayed_event_vocabulary:
     git:
       url: https://github.com/intersyntactic/relayed_event_vocabulary
-      ref: 36983a8614f28134a9e94ba2bc232ad0545db19e
+      ref: 5a45ddfd5d47e6cb8c106797e71cf0b0e599d333
   is_node_vocabulary:
     git:
       url: https://github.com/intersyntactic/node_vocabulary

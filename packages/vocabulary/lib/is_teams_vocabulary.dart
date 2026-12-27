@@ -13,7 +13,6 @@
 library;
 
 export 'src/card_action_verb.dart';
-export 'src/hidden_characters.dart' show hiddenCharacterRanges;
 export 'src/teams_code_language.dart';
 export 'src/teams_ids.dart';
 export 'src/teams_post_endpoint.dart';

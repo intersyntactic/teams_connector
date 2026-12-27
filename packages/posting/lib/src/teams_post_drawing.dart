@@ -19,6 +19,8 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         AnswerToPostGrant,
         ApprovalCardContent,
         ApprovedText,
+        CardButton,
+        CardSecretNode,
         DrawnPost,
         EscapeTableName,
         PostContent,
@@ -39,6 +41,7 @@ import 'package:is_teams_vocabulary/is_teams_vocabulary.dart'
         teamsApprovalHeadings,
         teamsApprovalMaxLengths,
         teamsApprovalWordsTable,
+        teamsCardSecretField,
         teamsMessageByteCap,
         teamsPostMaxMessages;
 
@@ -147,11 +150,17 @@ List<Map<String, Object?>>? _approvalCard(
         },
       ],
       actions: [
-        for (final (title, verb) in [
-          ('Approve', CardActionVerb.approve),
-          ('Refuse', CardActionVerb.notYet),
+        for (final (title, verb, button) in [
+          ('Approve', CardActionVerb.approve, CardButton.approve),
+          ('Refuse', CardActionVerb.notYet, CardButton.refuse),
         ])
-          {'type': 'Action.Execute', 'title': title, 'verb': verb.asSent},
+          {
+            'type': 'Action.Execute',
+            'title': title,
+            'verb': verb.asSent,
+            // A mark, which the grant fills in with the button's secret.
+            'data': {teamsCardSecretField: CardSecretNode(button).mark},
+          },
       ],
     ),
   ];
