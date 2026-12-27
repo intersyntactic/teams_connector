@@ -33,8 +33,9 @@ platform.
   Refuse on, one message. It shows the flight director's account
   (`whatItDoes`), the action (`change`), then the agent's reason (`why`) in
   a shaded box, each whole, in that order, under a fixed heading. Texts are
-  TextRuns, which read no markdown, and each line end of the action is
-  marked `↵`. Each button's `data` carries its own secret
+  TextRuns, which read no markdown. In the account and the action each line
+  end is marked `↵` and a run of spaces can't shrink to one, and nowhere can
+  `{{DATE(...)}}` be shown as a date. Each button's `data` carries its own secret
   (`teamsCardSecretField`), which the grant fills in.
   `teamsApprovalMaxLengths` limits each text so any card that fits the
   shape fits one message.

@@ -56,8 +56,8 @@ enum TeamsPostShape {
   /// Each text is a TextRun, which reads no markdown, so what is approved
   /// is what is seen. It is never a CodeBlock, which Teams cuts to ten lines
   /// until the reader expands it. Its `ApprovalCardContent` already shows
-  /// each hidden character as a mark, and each line end in the action is
-  /// marked here. The limits in [teamsApprovalMaxLengths] keep every card
+  /// each hidden character as a mark; [teamsApprovalExactTable] keeps
+  /// the client from changing how the rest reads. The limits in [teamsApprovalMaxLengths] keep every card
   /// that fits this shape within [teamsMessageByteCap].
   ///
   /// Each button carries a secret of its own, which the flight director
@@ -95,8 +95,13 @@ enum TeamsPostShape {
       },
       approvalCard => {
         'escapeTables': {
-          teamsApprovalWordsTable: <String, Object?>{},
-          teamsApprovalChangeTable: {'\n': '↵\n', '↵': '⟨U+21B5⟩'},
+          teamsApprovalReasonTable: {'{': '{$_zeroWidthSpace'},
+          teamsApprovalExactTable: {
+            '{': '{$_zeroWidthSpace',
+            ' ': ' $_zeroWidthSpace',
+            '\n': '↵\n',
+            '↵': '⟨U+21B5⟩',
+          },
         },
         'templates': _approvalTemplates,
         'maxRequestsPerPost': 1,
@@ -256,13 +261,21 @@ final _templates = <String, Object?>{
   }),
 };
 
-/// The escape table for an approval card's words: as given.
-const teamsApprovalWordsTable = 'words';
+/// What keeps two characters of an approval card's text apart, unseen. It is
+/// the shape's alone: an approval card's texts can't hold one themselves.
+const _zeroWidthSpace = '\u200b';
 
-/// The escape table for an approval card's action: each line end marked with
-/// `↵`, so a line can't pass for part of another, and a `↵` in the action
-/// itself shown by its code point, so it can't pass for a line end.
-const teamsApprovalChangeTable = 'change';
+/// The escape table for the agent's reason on an approval card. Every `{` is
+/// kept apart from the next, since a card shows `{{DATE(...)}}` and
+/// `{{TIME(...)}}` as a date or time in place of what was written.
+const teamsApprovalReasonTable = 'reason';
+
+/// The escape table for an approval card's account and action, which must
+/// read exactly as written: [teamsApprovalReasonTable]'s, and each space is
+/// kept apart from the next, so a run can't shrink to one; each line end is
+/// marked `↵`, so a value can't pass for a line of its own; and a `↵` in the
+/// text is shown by its code point, so it can't pass for a line end.
+const teamsApprovalExactTable = 'exact';
 
 /// The most UTF-16 code units each text of an approval card holds, once
 /// escaped. A unit is at most three bytes of the message, so the three and
@@ -353,14 +366,14 @@ final _approvalTemplates = <String, Object?>{
   'what': _richText('what_run'),
   'what_run': _approvalText(
     source: 'whatItDoes',
-    table: teamsApprovalWordsTable,
+    table: teamsApprovalExactTable,
     maxLength: teamsApprovalMaxLengths.whatItDoes,
   ),
   'change_heading': _approvalHeading(teamsApprovalHeadings.change),
   'change': _richText('change_run'),
   'change_run': _approvalText(
     source: 'change',
-    table: teamsApprovalChangeTable,
+    table: teamsApprovalExactTable,
     maxLength: teamsApprovalMaxLengths.change,
     monospace: true,
   ),
@@ -373,7 +386,7 @@ final _approvalTemplates = <String, Object?>{
   'why': _richText('why_run'),
   'why_run': _approvalText(
     source: 'why',
-    table: teamsApprovalWordsTable,
+    table: teamsApprovalReasonTable,
     maxLength: teamsApprovalMaxLengths.why,
   ),
   'approve': _verdictButton(

@@ -37,10 +37,10 @@ import 'package:is_teams_vocabulary/is_teams_vocabulary.dart'
     show
         CardActionVerb,
         TeamsPostShape,
-        teamsApprovalChangeTable,
+        teamsApprovalExactTable,
         teamsApprovalHeadings,
         teamsApprovalMaxLengths,
-        teamsApprovalWordsTable,
+        teamsApprovalReasonTable,
         teamsCardSecretField,
         teamsMessageByteCap,
         teamsPostMaxMessages;
@@ -122,17 +122,17 @@ List<Map<String, Object?>>? _approvalCard(
 
   final whatItDoes = shown(
     TextSource.whatItDoes,
-    teamsApprovalWordsTable,
+    teamsApprovalExactTable,
     teamsApprovalMaxLengths.whatItDoes,
   );
   final change = shown(
     TextSource.change,
-    teamsApprovalChangeTable,
+    teamsApprovalExactTable,
     teamsApprovalMaxLengths.change,
   );
   final why = shown(
     TextSource.why,
-    teamsApprovalWordsTable,
+    teamsApprovalReasonTable,
     teamsApprovalMaxLengths.why,
   );
   if (whatItDoes == null || change == null || why == null) return null;

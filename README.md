@@ -325,8 +325,9 @@ secret of its own, made by the flight director for that card, and an
 approval counts only with that card's Approve secret (Nick, 2026-12-27). So
 a captured token alone can't approve an action. It still can for someone who
 can also read the card, or who controls the proxy or the bot's registered
-endpoint while a person presses. The relay records only the secret's
-sha256.
+endpoint while a person presses, or who can read the flight director's
+grant in the logbook, which holds both secrets as they are. The relay itself
+records only the sha256 of the one pressed.
 
 Nick accepted the rest on 2026-11-24. The owners are teams_module and
 agent_loop. It is accepted because a capture needs the box itself (the TLS

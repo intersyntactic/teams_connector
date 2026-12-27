@@ -1,7 +1,9 @@
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show ApprovedVerdict, HeldOffVerdict, VerdictOnShownMessage;
-import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, ConversationKind, ServerAssignedMessageId;
+    show
+        AddressInExternalSystem,
+        CardButton,
+        ConversationKind,
+        ServerAssignedMessageId;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 
 import 'teams_event.dart';
@@ -41,9 +43,7 @@ final teamsEventSource = RelayedEventSource.of(teamsPlatform);
 /// - an edit or a delete, until conversation_shapes has a shape for what a
 ///   message became;
 /// - a press of Edit, which only reopens the choice on a card, and any verb
-///   the cards don't send. No card takes a typed correction yet; when one
-///   does, what was typed goes into [ProposedCorrectionVerdict] as text, and
-///   the crux reads it as the shown shape's value.
+///   the cards don't send. No card takes typed text.
 ///
 /// An address is Teams' conversation id as Teams sends it. In a channel
 /// that names a thread, `<channel>;messageid=<the thread's first post>`, so
@@ -148,26 +148,25 @@ Translation? _read(TeamsEvent event) {
       final post = ServerAssignedMessageId.parse(card);
       if (key == null || to == null || post == null) return null;
       // Null with no secret, which the gate never records for a verdict.
-      Translation? judged(VerdictOnShownMessage verdict) =>
-          switch (event.secretSha256) {
-            final secretSha256? => Translated(
-              ShownMessageJudged(
-                addressInExternalSystem: address,
-                containingAddress: containingAddress,
-                addressedTo: addressedTo,
-                postEndpoint: postEndpoint,
-                from: actor,
-                key: key,
-                to: post,
-                verdict: verdict,
-                approvalCardSecretSha256: secretSha256,
-              ),
-            ),
-            null => null,
-          };
+      Translation? judged(CardButton button) => switch (event.secretSha256) {
+        final secretSha256? => Translated(
+          ShownMessageJudged(
+            addressInExternalSystem: address,
+            containingAddress: containingAddress,
+            addressedTo: addressedTo,
+            postEndpoint: postEndpoint,
+            from: actor,
+            key: key,
+            to: post,
+            button: button,
+            approvalCardSecretSha256: secretSha256,
+          ),
+        ),
+        null => null,
+      };
       return switch (event.verb) {
-        CardActionVerb.approve => judged(const ApprovedVerdict()),
-        CardActionVerb.notYet => judged(const HeldOffVerdict()),
+        CardActionVerb.approve => judged(CardButton.approve),
+        CardActionVerb.notYet => judged(CardButton.refuse),
         // A Close names the trajectory its post was in; one that names
         // none closes nothing.
         CardActionVerb.close => switch (event.trajectory) {

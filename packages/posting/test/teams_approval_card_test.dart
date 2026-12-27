@@ -100,7 +100,8 @@ Map<String, Object?> cardOf(Map<String, Object?> activity) =>
 Map<String, Object?> runOf(Object? richText) =>
     objectOf(listAt(objectOf(richText), 'inlines').single);
 
-/// What a card shows, top to bottom.
+/// What a card shows, top to bottom, less the zero-width spaces the shape
+/// puts between characters.
 List<String> shownBy(JsonObject body) {
   final shown = <String>[];
   void walk(Object? value) {
@@ -116,7 +117,7 @@ List<String> shownBy(JsonObject body) {
   }
 
   listAt(cardOf(plain(body)), 'body').forEach(walk);
-  return shown;
+  return [for (final text in shown) text.replaceAll('\u200b', '')];
 }
 
 WhyNotDrawn? refusal(AnswerToPostGrant answer) => switch (answer) {
@@ -170,6 +171,39 @@ void main() {
       final content = approval(change: 'rm a\nrm b # ↵ rm c');
       final body = drawnBody(content);
       expect(shownBy(body)[3], 'rm a↵\nrm b # ⟨U+21B5⟩ rm c');
+      expect(granted(content, [body]), isTrue);
+    });
+
+    test('marks a line end in the account, so a value it quotes adds no line '
+        'of its own', () {
+      final body = drawnBody(
+        approval(whatItDoes: 'Deletes notes.txt\nA backup is kept'),
+      );
+      expect(shownBy(body)[1], 'Deletes notes.txt↵\nA backup is kept');
+    });
+
+    test('leaves no text a client would rewrite as a date or a time', () {
+      const date = 'Due {{DATE(2026-12-27T13:37:42+05:30,SHORT)}} {{{TIME(x)}}';
+      final content = approval(why: date, whatItDoes: date, change: date);
+      final body = drawnBody(content);
+      for (final at in [1, 3, 5]) {
+        expect(shownBy(body)[at], date);
+      }
+      expect(jsonEncode(body), isNot(contains('{{D')));
+      expect(jsonEncode(body), isNot(contains('{{T')));
+      expect(granted(content, [body]), isTrue);
+    });
+
+    test('puts no two spaces of the account or the action side by side, so '
+        'a client can\'t join them into one', () {
+      final content = approval(change: '  a  b   ', whatItDoes: 'c    d');
+      final body = drawnBody(content);
+      expect(shownBy(body)[3], '  a  b   ');
+      expect(shownBy(body)[1], 'c    d');
+      for (final at in [1, 3]) {
+        final run = runOf(listAt(cardOf(plain(body)), 'body')[at]);
+        expect(run['text'], isNot(contains('  ')));
+      }
       expect(granted(content, [body]), isTrue);
     });
 
