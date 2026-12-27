@@ -258,14 +258,16 @@ const teamsApprovalTextTable = 'approval';
 
 /// A left-to-right mark: it draws as nothing, and keeps the words either side
 /// of it in the order they are written.
-const _leftToRightMark = '\u200e';
+const teamsLeftToRightMark = '\u200e';
 
 /// What keeps a client from showing an approval card's text as anything but
 /// what it is.
 ///
-/// - Hebrew and Arabic words with only spaces, punctuation or digits between
-///   them are drawn right to left, which can swap two paths or two amounts.
-///   A [_leftToRightMark] after each separator keeps them in order.
+/// - Hebrew and Arabic words are drawn right to left, and so are the spaces,
+///   symbols and numbers between or beside them, which can swap two paths or
+///   move a number from one end of a name to the other. A
+///   [teamsLeftToRightMark] beside each of those keeps them in order, and one
+///   before the text ([_approvalRichText]) keeps its first line so.
 /// - A TextRun should read no markup, but Microsoft's renderers do: the iOS
 ///   one reads markdown, iOS and Android decode `&lt;` and its kind, and
 ///   every one shows `{{DATE(...)}}` as a date. The same mark, after each
@@ -275,23 +277,30 @@ const _leftToRightMark = '\u200e';
 /// themselves.
 final _approvalTextTable = {
   for (final separator in _separators.split(''))
-    separator: '$separator$_leftToRightMark',
+    separator: '$separator$teamsLeftToRightMark',
+  // Before a number, or it is drawn on the far side of the word it follows.
+  for (final digit in '0123456789۰۱۲۳۴۵۶۷۸۹'.split(''))
+    digit: '$teamsLeftToRightMark$digit',
+  // These join a right-to-left word on either side.
+  for (final digit in '٠١٢٣٤٥٦٧٨٩٫٬'.split(''))
+    digit: '$teamsLeftToRightMark$digit$teamsLeftToRightMark',
   // The iOS renderer reads `*` as markdown whatever is beside it.
-  '*': '∗$_leftToRightMark',
+  '*': '∗$teamsLeftToRightMark',
   '∗': '⟨U+2217⟩',
   // No client drops a no-break space, from a run or at the edge of a line.
   // The zero-width space lets the line wrap after it.
-  ' ': '\u00a0\u200b$_leftToRightMark',
+  ' ': '\u00a0\u200b$teamsLeftToRightMark',
   // So a value can't pass for a line of its own.
-  '\n': '↵\n$_leftToRightMark',
+  '\n': '↵\n$teamsLeftToRightMark',
   '↵': '⟨U+21B5⟩',
 };
 
 /// ASCII's punctuation and symbols but `*`, then the common ones beyond it
-/// that can stand between two right-to-left words.
+/// that can stand between two right-to-left words. Not the Hebrew and Arabic
+/// marks that are themselves right to left, such as `־` and `؟`.
 const _separators =
     r'''!"#$%&'()+,-./:;<=>?@[\]^_`{|}~'''
-    '،؛؟٪٫٬۔־׀׃–—…«»“”‘’•·×÷€£';
+    '،٪⟩‐‑‒–—―…«»‹›“”„‘’‚•·×÷±−≠≤≥≈°©®™§¶€£¥₪¢←→↑↓↔⇒⇐✓✔✗、。「」（）';
 
 /// The most UTF-16 code units each text of an approval card holds, once
 /// escaped. A unit is at most three bytes of the message, so the three and
@@ -316,6 +325,14 @@ Map<String, Object?> _approvalHeading(String text) => _object({
   'wrap': _literal(true),
 });
 
+/// The one TextRun of [run], after a [teamsLeftToRightMark] of the shape's own:
+/// phones take a paragraph's direction from its first letter, which the
+/// agent may have chosen.
+Map<String, Object?> _approvalRichText(String run) => _object({
+  'type': _literal('RichTextBlock'),
+  'inlines': _inOrder(['left_to_right', run]),
+});
+
 /// One approved text, whole, as a TextRun.
 Map<String, Object?> _approvalText({
   required String source,
@@ -333,11 +350,6 @@ Map<String, Object?> _approvalText({
     },
   },
   if (monospace) 'fontType': _literal('Monospace'),
-});
-
-Map<String, Object?> _richText(String run) => _object({
-  'type': _literal('RichTextBlock'),
-  'inlines': _list([run], 1, 1),
 });
 
 /// A button whose press the relay reads as [verb], carrying [button]'s
@@ -378,15 +390,19 @@ final _approvalTemplates = <String, Object?>{
       'actions': _inOrder(['approve', 'refuse']),
     }),
   }),
+  'left_to_right': _object({
+    'type': _literal('TextRun'),
+    'text': _literal(teamsLeftToRightMark),
+  }),
   'what_heading': _approvalHeading(teamsApprovalHeadings.whatItDoes),
-  'what': _richText('what_run'),
+  'what': _approvalRichText('what_run'),
   'what_run': _approvalText(
     source: 'whatItDoes',
     table: teamsApprovalTextTable,
     maxLength: teamsApprovalMaxLengths.whatItDoes,
   ),
   'change_heading': _approvalHeading(teamsApprovalHeadings.change),
-  'change': _richText('change_run'),
+  'change': _approvalRichText('change_run'),
   'change_run': _approvalText(
     source: 'change',
     table: teamsApprovalTextTable,
@@ -399,7 +415,7 @@ final _approvalTemplates = <String, Object?>{
     'items': _inOrder(['why_heading', 'why']),
   }),
   'why_heading': _approvalHeading(teamsApprovalHeadings.why),
-  'why': _richText('why_run'),
+  'why': _approvalRichText('why_run'),
   'why_run': _approvalText(
     source: 'why',
     table: teamsApprovalTextTable,

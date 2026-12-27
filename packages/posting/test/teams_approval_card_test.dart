@@ -96,9 +96,10 @@ Map<String, Object?> plain(JsonObject body) =>
 Map<String, Object?> cardOf(Map<String, Object?> activity) =>
     objectOf(objectOf(listAt(activity, 'attachments').single)['content']);
 
-/// The one TextRun of [richText].
+/// The TextRun of [richText] that holds its text, after the one that sets its
+/// direction.
 Map<String, Object?> runOf(Object? richText) =>
-    objectOf(listAt(objectOf(richText), 'inlines').single);
+    objectOf(listAt(objectOf(richText), 'inlines')[1]);
 
 /// What a card shows, top to bottom, as a person reads it: less the marks the
 /// shape's table adds, which draw as nothing.
@@ -246,8 +247,9 @@ void main() {
         '*',
         '\n',
         '،',
-        '؛',
-        '־',
+        '→',
+        '₪',
+        '⟩',
         '–',
         '…',
         '«',
@@ -255,6 +257,22 @@ void main() {
         final body = drawnBody(approval(change: 'אב$betweenגד'));
         final run = '${runOf(listAt(cardOf(plain(body)), 'body')[3])['text']}';
         expect(run, endsWith('\u200eגד'), reason: between);
+      }
+    });
+
+    test('keeps a number on its own side of a right-to-left word, and starts '
+        'every text left to right', () {
+      final body = drawnBody(approval(change: 'א1٢ב', why: 'אב גד'));
+      final card = cardOf(plain(body));
+      final action = objectOf(listAt(card, 'body')[3]);
+      expect(runOf(action)['text'], 'א\u200e1\u200e٢\u200eב');
+      final box = objectOf(listAt(card, 'body')[4]);
+      for (final text in [
+        objectOf(listAt(card, 'body')[1]),
+        action,
+        objectOf(listAt(box, 'items')[1]),
+      ]) {
+        expect(objectOf(listAt(text, 'inlines').first)['text'], '\u200e');
       }
     });
 
@@ -355,6 +373,9 @@ void main() {
       'no reason': (a) => listAt(cardOf(a), 'body').removeLast(),
       'another heading': (a) {
         objectOf(listAt(cardOf(a), 'body')[0])['text'] = 'Nothing to see';
+      },
+      'no direction set before the action': (a) {
+        listAt(objectOf(listAt(cardOf(a), 'body')[3]), 'inlines').removeAt(0);
       },
       'the action hidden': (a) {
         objectOf(listAt(cardOf(a), 'body')[3])['isVisible'] = false;

@@ -41,6 +41,7 @@ import 'package:is_teams_vocabulary/is_teams_vocabulary.dart'
         teamsApprovalMaxLengths,
         teamsApprovalTextTable,
         teamsCardSecretField,
+        teamsLeftToRightMark,
         teamsMessageByteCap,
         teamsPostMaxMessages;
 
@@ -164,10 +165,11 @@ Map<String, Object?> _heading(String text) => {
   'wrap': true,
 };
 
-/// [text] as a TextRun, which reads no markdown.
+/// [text] as a TextRun, after the one that sets its paragraph's direction.
 Map<String, Object?> _plainText(String text, {bool monospace = false}) => {
   'type': 'RichTextBlock',
   'inlines': [
+    {'type': 'TextRun', 'text': teamsLeftToRightMark},
     {'type': 'TextRun', 'text': text, if (monospace) 'fontType': 'Monospace'},
   ],
 };
