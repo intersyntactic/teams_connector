@@ -7,6 +7,26 @@ tagged `is_teams_relay-vX.Y.Z`, annotated, on main.
 
 ## 0.3.0
 
+r5: one entry per event, raw bytes kept apart.
+
+- On is_relay ^0.25.0, is_relayed_event_vocabulary ^0.13.0,
+  is_conversation_vocabulary ^0.17.0 and is_teams_vocabulary ^0.3.0.
+- The relay writes one `teams-event` entry for each event it translated,
+  naming the sha256 of the projection it read, and nothing for an
+  activity with nothing to admit or one it can't read. Opening the call
+  settings dialog is nothing to admit, so it is answered without a write.
+- `teams-relay` needs `RAW_DELIVERIES_ROOT`, is_relay's 30-day store of
+  each projection; never the activity as it arrived.
+- A translated event's `postEndpoint` is `teamsPostEndpoint`'s
+  `PostEndpoint`, and `teamsEventSource` is
+  `RelayedEventSource.of(teamsPlatform)`.
+- A verdict on a card (`ShownMessageJudged.to`) names the card by its
+  `ServerAssignedMessageId`: the press's `replyToId`, which is the `id` the
+  Bot Connector gave the post, exactly as the post's grant records it. It
+  was `<conversation>|<id>`. A Close still names its message that way.
+- Tests: every delivery translated twice names the same events
+  (`compareEventIdentities`), and every entry it writes reads back as
+  Teams'.
 - `TeamsEvent.id` is a `TeamsActivityId`: 1 to 581 printable ASCII
   characters, so the translator's event key is always in its form. The
   gate refuses any other id as malformed, unrecorded.
@@ -193,6 +213,26 @@ The changes from `is_teams_module` 0.3.3, for all three packages:
 
 ## 0.3.0
 
+r5: one entry per event, raw bytes kept apart.
+
+- On is_relay ^0.25.0, is_relayed_event_vocabulary ^0.13.0,
+  is_conversation_vocabulary ^0.17.0 and is_teams_vocabulary ^0.3.0.
+- The relay writes one `teams-event` entry for each event it translated,
+  naming the sha256 of the projection it read, and nothing for an
+  activity with nothing to admit or one it can't read. Opening the call
+  settings dialog is nothing to admit, so it is answered without a write.
+- `teams-relay` needs `RAW_DELIVERIES_ROOT`, is_relay's 30-day store of
+  each projection; never the activity as it arrived.
+- A translated event's `postEndpoint` is `teamsPostEndpoint`'s
+  `PostEndpoint`, and `teamsEventSource` is
+  `RelayedEventSource.of(teamsPlatform)`.
+- A verdict on a card (`ShownMessageJudged.to`) names the card by its
+  `ServerAssignedMessageId`: the press's `replyToId`, which is the `id` the
+  Bot Connector gave the post, exactly as the post's grant records it. It
+  was `<conversation>|<id>`. A Close still names its message that way.
+- Tests: every delivery translated twice names the same events
+  (`compareEventIdentities`), and every entry it writes reads back as
+  Teams'.
 - On the checked_json 0.6 window's final set: is_airlock_api ^0.38.0,
   is_docking_station_api ^0.26.0, is_conversation_vocabulary ^0.9.0 and
   is_content_id ^0.2.1.

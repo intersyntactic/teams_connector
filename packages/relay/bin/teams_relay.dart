@@ -13,11 +13,19 @@
 ///                                    default is loopback, for a proxy on
 ///                                    the same machine.
 ///   LOGBOOK_SOCKET=/run/...sock      the logbook's writer's Unix socket:
-///                                    every authentic activity's projection
-///                                    is recorded through it as a
-///                                    `teams-event` entry before Teams gets
-///                                    a response. Required, and an absolute
-///                                    path.
+///                                    each event translated from an
+///                                    authentic activity is recorded
+///                                    through it as a `teams-event` entry
+///                                    before Teams gets a response.
+///                                    Required, and an absolute path.
+///   RAW_DELIVERIES_ROOT=/var/lib/... is_relay's store of what the
+///                                    translator read, the projection and
+///                                    never the activity as it arrived,
+///                                    kept 30 days under the sha256 each
+///                                    entry names. Required: an absolute
+///                                    path to a 0700 directory of the
+///                                    relay's own, outside the logbook and
+///                                    its backups.
 ///   TEAMS_KEYS_FILE=/var/lib/...json the keys Microsoft signs with, as
 ///                                    fetch_teams_keys writes them. Read,
 ///                                    never written: re-read whenever it
@@ -32,9 +40,9 @@
 ///
 /// The relay makes no outbound request: the machine's key fetcher, a
 /// program of its own on a timer, is the only thing that talks to
-/// Microsoft. The relay keeps nothing of its own: the logbook has one writer, which
-/// knows the relay by its user, and the relay sends it the projection of
-/// what arrives. The serving, the 12-second budget, the body read and the
+/// Microsoft. The logbook has one writer, which knows the relay by its
+/// user, and the relay sends it what each projection translates to; the
+/// projection itself goes only to RAW_DELIVERIES_ROOT. The serving, the 12-second budget, the body read and the
 /// write are is_relay's projecting `RelayServer`; the Teams check, and the
 /// projection, are [TeamsDeliveryCheck]'s.
 ///
@@ -144,6 +152,18 @@ Future<void> main() async {
     );
   }
 
+  // What strangers sent, kept outside the logbook for 30 days, so a
+  // translation can be checked against the bytes it was made from.
+  final rawDeliveries = switch (RawDeliveriesInDayFolders.openFromEnvironment(
+    env,
+  )) {
+    Opened(:final store) => store,
+    RootRefused(:final reason) => () {
+      stderr.writeln('abort: ${reason.why}');
+      exit(78);
+    }(),
+  };
+
   final relay = RelayServer.projecting(
     check: TeamsDeliveryCheck(
       spec: TeamsSourceSpec(
@@ -157,6 +177,7 @@ Future<void> main() async {
       keys: keys,
     ),
     translator: const TeamsEventTranslator(),
+    rawDeliveries: rawDeliveries,
     logbook: logbook,
     path: RelayPath.parse('/api/messages')!,
     // Teams sends again after 15 seconds with no response.

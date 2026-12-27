@@ -4,6 +4,28 @@
 at 0.3.3. Each version is tagged `is_teams_posting-vX.Y.Z`, annotated, on
 main.
 
+## 0.3.0
+
+r5: posting draws; the flight director checks.
+
+- `drawTeamsPost` answers a granted post with a `DrawnPost` of activity
+  bodies, or a `RefusedToDraw`: `unknownShape` for a shape not Teams' or an
+  endpoint it won't take, `tooLong` past 10 messages or for a piece no
+  message holds. It never throws. Text and footer come from
+  `textSlotSources`.
+- `teamsPostMessages` is the drawing as plain activities, null where it
+  can't fit.
+- Every text a card holds is a run of the post or its footer: a quote is
+  one TextBlock per line, a fence keeps its indent, a table with `\|` in a
+  cell or a row longer than its header is drawn as written, text of only
+  blank lines is read with `\n` line ends, and a split table's later
+  pieces fall back to their own rows alone.
+- A post too long is refused, never cut off: the cut-off note is gone.
+- Removed: `TeamsPostRequests`, `teamsPostActivities`, `teamsPostRequest`,
+  `teamsUpdateRequest`, `TeamsPost`, `teamsPostReadingRule` (now in
+  is_teams_vocabulary) and the `teams-post-drawing` program.
+- On is_conversation_vocabulary ^0.17.0 and is_teams_vocabulary ^0.3.0.
+
 ## 0.2.1
 
 - On is_web_request_vocabulary ^0.14.0 and is_conversation_vocabulary

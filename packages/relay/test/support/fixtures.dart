@@ -7,6 +7,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
+import 'package:is_relay/is_relay.dart' show KeepsRawDeliveries;
+import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
+    show RelayedEvent;
 import 'package:is_teams_relay/is_teams_relay.dart';
 import 'package:is_teams_vocabulary/is_teams_vocabulary.dart';
 import 'package:pointycastle/api.dart';
@@ -227,4 +230,13 @@ Uint8List _unsigned(BigInt n) {
     for (var i = 0; i < even.length; i += 2)
       int.parse(even.substring(i, i + 2), radix: 16),
   ]);
+}
+
+/// A raw-delivery store that keeps what it is handed in memory.
+final class KeptInMemory implements KeepsRawDeliveries {
+  /// Each event kept, in order.
+  final kept = <RelayedEvent>[];
+
+  @override
+  Future<void> keep(RelayedEvent event) async => kept.add(event);
 }

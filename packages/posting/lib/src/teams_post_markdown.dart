@@ -7,6 +7,9 @@
 /// own, and everything else stays TextBlock markdown, as the model wrote it.
 library;
 
+import 'package:is_teams_vocabulary/is_teams_vocabulary.dart'
+    show TeamsCodeLanguage;
+
 import 'fitting_runs.dart';
 
 /// One block of a post, in the order the post has them.
@@ -126,7 +129,12 @@ final class FencedCodeBlock extends PostMarkdownBlock {
 /// keeps the line it was written as. A client without tables draws
 /// [source], those lines as the model wrote them.
 final class TableBlock extends PostMarkdownBlock {
-  const TableBlock(this.header, this.delimiterLine, this.rows);
+  const TableBlock(
+    this.header,
+    this.delimiterLine,
+    this.rows, {
+    this.continued = false,
+  });
 
   final TableRowAsWritten header;
 
@@ -135,9 +143,17 @@ final class TableBlock extends PostMarkdownBlock {
 
   final List<TableRowAsWritten> rows;
 
-  /// The table as the model wrote it, line for line.
-  String get source =>
-      [header.line, delimiterLine, for (final row in rows) row.line].join('\n');
+  /// Whether this piece goes on from an earlier piece of the same table,
+  /// so its rows don't follow the header in the post.
+  final bool continued;
+
+  /// The lines this piece was written as, in one run of the post: the
+  /// header, the delimiter and the rows, or the rows alone when it is
+  /// [continued].
+  String get source => [
+    if (!continued) ...[header.line, delimiterLine],
+    for (final row in rows) row.line,
+  ].join('\n');
 
   @override
   Map<String, Object?> get cardElement => {
@@ -171,8 +187,10 @@ final class TableBlock extends PostMarkdownBlock {
   Iterable<PostMarkdownBlock> splitToFit(
     bool Function(PostMarkdownBlock piece) fits,
   ) sync* {
-    TableBlock of(List<TableRowAsWritten> rows) =>
-        TableBlock(header, delimiterLine, rows);
+    TableBlock of(List<TableRowAsWritten> rows, {bool continued = false}) =>
+        TableBlock(header, delimiterLine, rows, continued: continued);
+    // A continued piece weighs less than a first one, its fallback holding
+    // no header, so a row that fits as a first piece fits anywhere.
     if (!fits(of(const [])) || rows.any((row) => !fits(of([row])))) {
       yield* ProseBlock(source).splitToFit(fits);
       return;
@@ -188,7 +206,7 @@ final class TableBlock extends PostMarkdownBlock {
         from,
         (end) => end <= rows.length && fits(of(rows.sublist(from, end))),
       );
-      yield of(rows.sublist(from, end));
+      yield of(rows.sublist(from, end), continued: from > 0);
       start = end;
     }
   }
@@ -197,70 +215,46 @@ final class TableBlock extends PostMarkdownBlock {
 /// A table row: its [cells], and the [line] it was written as.
 typedef TableRowAsWritten = ({List<String> cells, String line});
 
-/// A `>` block quote, its [text] as TextBlock markdown in a shaded
-/// container.
+/// A `>` block quote, each of its [lines] as TextBlock markdown, in order,
+/// in a shaded container: one TextBlock a line, since the `>` that starts
+/// each line is left out of the text it holds. Never empty.
 final class QuoteBlock extends PostMarkdownBlock {
-  const QuoteBlock(this.text);
+  const QuoteBlock(this.lines);
 
-  final String text;
+  final List<String> lines;
 
   @override
   Map<String, Object?> get cardElement => {
     'type': 'Container',
     'style': 'emphasis',
-    'items': [_textBlock(text)],
+    'items': [for (final line in lines) _textBlock(line)],
   };
 
+  /// Cut between lines; a line too long for a message alone is cut as
+  /// text, into quotes of one line each.
   @override
   Iterable<PostMarkdownBlock> splitToFit(
     bool Function(PostMarkdownBlock piece) fits,
-  ) => splitTextToFitLazily(
-    text,
-    (s) => fits(QuoteBlock(s)),
-  ).map(QuoteBlock.new);
-}
-
-/// The languages Teams' CodeBlock highlights, as its docs spell them, and
-/// [plainText] for any other. A fence's language names one by its usual
-/// names; C++, C# and Visual Basic, whose sent spelling the docs leave
-/// unclear, are drawn as plain text.
-enum TeamsCodeLanguage {
-  bash('Bash', ['bash', 'sh', 'shell', 'zsh', 'console']),
-  c('C', ['c', 'h']),
-  css('CSS', ['css']),
-  dos('DOS', ['dos', 'bat', 'cmd', 'batch']),
-  go('Go', ['go', 'golang']),
-  graphQl('GraphQL', ['graphql', 'gql']),
-  html('HTML', ['html', 'htm']),
-  java('Java', ['java']),
-  javaScript('JavaScript', ['javascript', 'js', 'jsx', 'mjs']),
-  json('JSON', ['json', 'jsonc']),
-  perl('Perl', ['perl', 'pl']),
-  php('PHP', ['php']),
-  powerShell('PowerShell', ['powershell', 'ps1', 'pwsh']),
-  python('Python', ['python', 'py']),
-  sql('SQL', ['sql']),
-  typeScript('TypeScript', ['typescript', 'ts', 'tsx']),
-  verilog('Verilog', ['verilog', 'v']),
-  vhdl('VHDL', ['vhdl']),
-  xml('XML', ['xml', 'svg']),
-  plainText('PlainText', []);
-
-  const TeamsCodeLanguage(this.asSent, this.fenceNames);
-
-  /// As the card's `language` says it.
-  final String asSent;
-
-  /// The fence info words, lower case, that name this language.
-  final List<String> fenceNames;
-
-  /// The language a fence's info string names, or [plainText].
-  static TeamsCodeLanguage ofFence(String info) {
-    final word = info.trim().split(RegExp(r'\s+')).first.toLowerCase();
-    for (final language in values) {
-      if (language.fenceNames.contains(word)) return language;
+  ) sync* {
+    var start = 0;
+    while (start < lines.length) {
+      final from = start;
+      if (!fits(QuoteBlock([lines[from]]))) {
+        yield* splitTextToFitLazily(
+          lines[from],
+          (s) => fits(QuoteBlock([s])),
+        ).map((part) => QuoteBlock([part]));
+        start++;
+        continue;
+      }
+      final end = endOfLongestRunThatFits(
+        from,
+        (end) =>
+            end <= lines.length && fits(QuoteBlock(lines.sublist(from, end))),
+      );
+      yield QuoteBlock(lines.sublist(from, end));
+      start = end;
     }
-    return plainText;
   }
 }
 
@@ -268,8 +262,11 @@ enum TeamsCodeLanguage {
 /// `#` headings, tables with a delimiter row and `>` quotes are blocks of
 /// their own; every run of
 /// other lines is prose, kept as written less its blank first and last
-/// lines. Text with nothing in it but blank lines is one prose block of it
-/// as it is.
+/// lines. Text with nothing in it but blank lines is one prose block of
+/// it, its line ends read as `\n`.
+///
+/// Every text a block's card element holds is a run of [text] with its
+/// line ends read as `\n`, the form a post's grant checks it against.
 List<PostMarkdownBlock> postMarkdownBlocks(String text) {
   final lines = text
       .replaceAll('\r\n', '\n')
@@ -288,7 +285,6 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
     final line = lines[i];
     if (_fenceOpening.firstMatch(line) case final open?) {
       endProse();
-      final indent = open.group(1)!.length;
       final fence = open.group(2)!;
       final closing = RegExp(
         '^ {0,3}${RegExp.escape(fence[0])}{${fence.length},}[ \\t]*\$',
@@ -296,7 +292,7 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
       final code = <String>[];
       i++;
       while (i < lines.length && !closing.hasMatch(lines[i])) {
-        code.add(_unindent(lines[i], indent));
+        code.add(lines[i]);
         i++;
       }
       i++; // Past the closing fence, or the end when the fence never closed.
@@ -320,19 +316,27 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
       final header = (cells: _cells(line), line: line);
       final delimiterLine = lines[i + 1];
       final rows = <TableRowAsWritten>[];
+      var dropsACell = false;
       i += 2;
       // As GitHub's markdown reads it: a table runs to a blank line or the
       // start of another block, a row with no pipe included.
       while (i < lines.length &&
           lines[i].trim().isNotEmpty &&
           !_startsBlock(lines[i])) {
-        rows.add((
-          cells: _fitRow(_cells(lines[i]), header.cells.length),
-          line: lines[i],
-        ));
+        final cells = _cells(lines[i]);
+        dropsACell |= cells.length > header.cells.length;
+        rows.add((cells: _fitRow(cells, header.cells.length), line: lines[i]));
         i++;
       }
-      blocks.add(TableBlock(header, delimiterLine, rows));
+      final table = TableBlock(header, delimiterLine, rows);
+      // Drawn as it was written where a card would show other text than the
+      // model's: a cell holds a `|` only where it wrote `\|`, and a row
+      // with more cells than the header would lose the rest.
+      final escapesAPipe = [
+        header,
+        ...rows,
+      ].any((row) => row.cells.any((cell) => cell.contains('|')));
+      blocks.add(escapesAPipe || dropsACell ? ProseBlock(table.source) : table);
       continue;
     }
     if (_quote.hasMatch(line)) {
@@ -342,14 +346,15 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
         quoted.add(_quote.firstMatch(lines[i])!.group(1)!);
         i++;
       }
-      blocks.add(QuoteBlock(_trimBlankLines(quoted).join('\n')));
+      final kept = _trimBlankLines(quoted);
+      if (kept.isNotEmpty) blocks.add(QuoteBlock(kept));
       continue;
     }
     prose.add(line);
     i++;
   }
   endProse();
-  return blocks.isEmpty ? [ProseBlock(text)] : blocks;
+  return blocks.isEmpty ? [ProseBlock(lines.join('\n'))] : blocks;
 }
 
 final _fenceOpening = RegExp(r'^( {0,3})(`{3,}(?=[^`]*$)|~{3,})(.*)$');
@@ -446,10 +451,6 @@ String _withoutClosingHashes(String title) {
 List<String> _fitRow(List<String> row, int width) => [
   for (var c = 0; c < width; c++) c < row.length ? row[c] : '',
 ];
-
-/// [line] less up to [indent] leading spaces.
-String _unindent(String line, int indent) =>
-    line.replaceFirst(RegExp('^ {0,$indent}'), '');
 
 /// [lines] less the blank ones at the start and the end.
 List<String> _trimBlankLines(List<String> lines) {

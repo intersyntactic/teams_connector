@@ -1,51 +1,49 @@
-/// Where a request to a Teams conversation goes: the Bot Connector's paths,
-/// `{serviceUrl}/v3/conversations/{conversation}/…`, with the service URL's
-/// own path, the region (`/au/`, `/amer/`), in front. The relay records the
-/// post endpoint when it reads an event; posting builds its requests under it.
+/// Where a post to a Teams conversation goes: the Bot Connector's
+/// `{serviceUrl}v3/conversations/{conversation}/activities`, with the
+/// service URL's own path, the region (`/au/`, `/amer/`), in front. The
+/// relay records the endpoint when it reads an event; the flight director
+/// fills the shape's address in from it.
 library;
 
-import 'package:is_web_address_vocabulary/is_web_address_vocabulary.dart'
-    show AddressPrefix, Origin, PathPrefix;
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show PinName, PlatformName, PostEndpoint;
 
-/// The path every request to [conversation] on [serviceUrl] starts with:
-/// the service URL's region, then `/v3/conversations/<conversation>/`.
-///
-/// A conversation id can be spelled in a path two ways (`19:…` and
-/// `19%3A…`); [PathPrefix.covers] takes either, and the requests built here
-/// and the post endpoint recorded for the conversation both spell it this
-/// one way: the id percent-encoded, escapes in upper case. Null when the id
-/// would lead the path off the site.
-PathPrefix? teamsConversationPathPrefix(Uri serviceUrl, String conversation) {
-  final region = serviceUrl.path.endsWith('/')
-      ? serviceUrl.path.substring(0, serviceUrl.path.length - 1)
-      : serviceUrl.path;
-  return PathPrefix.parse(
-    '$region/v3/conversations/${Uri.encodeComponent(conversation)}/',
-  );
-}
+/// Teams, as a platform is named in addresses, endpoints and shapes.
+final teamsPlatform = PlatformName.parse('teams')!;
 
-/// Where a post to [conversation] on [serviceUrl] goes: its origin and path
-/// prefix, worked out once, when the event is read, and recorded. Null
-/// unless both are: an https site and a path that stays on it.
-AddressPrefix? teamsPostEndpoint(Uri serviceUrl, String conversation) {
-  final origin = teamsConversationOrigin(serviceUrl);
-  final prefix = teamsConversationPathPrefix(serviceUrl, conversation);
-  return origin == null || prefix == null
-      ? null
-      : AddressPrefix.of(origin, prefix);
-}
+/// The pin naming the Bot Connector a conversation is reached through: the
+/// activity's `serviceUrl`, as an address prefix ending in `/`.
+final teamsServiceUrlPin = PinName.parse('serviceUrl')!;
 
-/// The site every request to a conversation on [serviceUrl] goes to. Null
-/// unless it is an https site: the driver adds the token to the request,
-/// and it must never travel in the clear.
-Origin? teamsConversationOrigin(Uri serviceUrl) {
+/// The pin naming the conversation: the activity's `conversation.id`, sent
+/// as one percent-encoded path segment.
+final teamsConversationPin = PinName.parse('conversation')!;
+
+/// Where a post to [conversation] on [serviceUrl] goes. Null unless
+/// [serviceUrl] is https with no query, fragment or user info: a token
+/// travels with every post, and never in the clear. Its path gets a
+/// closing `/` when it has none, as Teams sends it both ways.
+PostEndpoint? teamsPostEndpoint(Uri serviceUrl, String conversation) {
   // wire-ok: a URI scheme, checked against the one we accept.
-  if (serviceUrl.scheme != 'https') return null;
-  return Origin.parse(
-    Uri(
-      scheme: serviceUrl.scheme,
-      host: serviceUrl.host,
-      port: serviceUrl.port,
-    ).toString(),
-  );
+  if (serviceUrl.scheme != 'https' ||
+      serviceUrl.host.isEmpty ||
+      serviceUrl.hasQuery ||
+      serviceUrl.hasFragment ||
+      serviceUrl.userInfo.isNotEmpty ||
+      conversation.isEmpty) {
+    return null;
+  }
+  final path = serviceUrl.path.endsWith('/')
+      ? serviceUrl.path
+      : '${serviceUrl.path}/';
+  final base = Uri(
+    scheme: 'https',
+    host: serviceUrl.host,
+    port: serviceUrl.port,
+    path: path,
+  ).toString();
+  return PostEndpoint.of(teamsPlatform, {
+    teamsServiceUrlPin: base,
+    teamsConversationPin: conversation,
+  });
 }

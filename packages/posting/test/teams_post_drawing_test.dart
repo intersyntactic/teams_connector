@@ -1,7 +1,6 @@
 import 'dart:convert';
 
-import 'package:is_model_vocabulary/is_model_vocabulary.dart'
-    show CutOffModelOutput, FinishedModelOutput, ModelUsage;
+import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:is_teams_posting/is_teams_posting.dart';
 import 'package:is_teams_vocabulary/is_teams_vocabulary.dart';
@@ -55,10 +54,11 @@ void main() {
   group('the card', () {
     test('a finished reply: its text, then the footer, and Close trajectory '
         'in its menu', () {
-      final [activity] = teamsPostActivities(
-        const FinishedModelOutput(text: 'hi', usage: usage),
+      final [activity] = teamsPostMessages(
+        'hi',
         trajectory: trajectory,
-      );
+        footer: contextFooter(usage),
+      )!;
       expect(activity['type'], 'message');
       expect(_texts(activity), ['hi', 'context 152k of 200k (76%)']);
       expect(_blocks(activity).last['isSubtle'], isTrue);
@@ -74,33 +74,15 @@ void main() {
     });
 
     test('is pressed closed with the verb the translator reads as a close', () {
-      final [activity] = teamsPostActivities(
-        const FinishedModelOutput(text: 'hi'),
-        trajectory: trajectory,
-      );
+      final [activity] = teamsPostMessages('hi', trajectory: trajectory)!;
       expect(
         CardActionVerb.parse('${_actions(activity).single['verb']}'),
         CardActionVerb.close,
       );
     });
 
-    test('a cut-off reply says so, above the footer', () {
-      final [activity] = teamsPostActivities(
-        const CutOffModelOutput(text: 'half a', usage: usage),
-        trajectory: trajectory,
-      );
-      expect(_texts(activity), [
-        'half a',
-        '(post cut off)',
-        'context 152k of 200k (76%)',
-      ]);
-    });
-
     test('no usage, no footer, but still closable', () {
-      final [activity] = teamsPostActivities(
-        const FinishedModelOutput(text: 'hi'),
-        trajectory: trajectory,
-      );
+      final [activity] = teamsPostMessages('hi', trajectory: trajectory)!;
       expect(_texts(activity), ['hi']);
       expect(_actions(activity), hasLength(1));
     });
@@ -152,56 +134,62 @@ void main() {
   group('a long reply', () {
     test('of 64 KB of one-character lines is drawn in linear time', () {
       final clock = Stopwatch()..start();
-      final messages = drawTeamsPost(
+      final messages = teamsPostMessages(
         'a\n' * (32 << 10),
         trajectory: trajectory,
-        maxMessages: 10,
       );
       expect(clock.elapsed, lessThan(const Duration(seconds: 3)));
       expect(messages, isNotEmpty);
     });
 
-    test('is cut only a little past the last message drawn, so a character '
-        'no message could hold, further on, is never reached', () {
+    test('past the most messages is refused after drawing only those, so a '
+        'character no message could hold, further on, is never reached', () {
       // Room for a card holding "a" and no more: a NUL, escaped as six
       // bytes, can't fit in any message.
       final byteCap = utf8
           .encode(
-            jsonEncode(
-              drawTeamsPost('a', trajectory: trajectory, cutOff: true).single,
-            ),
+            jsonEncode(teamsPostMessages('a', trajectory: trajectory)!.single),
           )
           .length;
-      final drawn = drawTeamsPost(
-        'a\n\na\n\na\n\na\n\n\u0000',
-        trajectory: trajectory,
-        byteCap: byteCap,
-        maxMessages: 2,
-      );
-      expect(drawn, hasLength(2));
       expect(
-        () => drawTeamsPost(
-          'a\n\n\u0000',
+        teamsPostMessages(
+          'a\n\na\n\na\n\n\u0000',
           trajectory: trajectory,
           byteCap: byteCap,
           maxMessages: 2,
         ),
-        throwsArgumentError,
+        isNull,
+      );
+      expect(
+        teamsPostMessages(
+          'a\n\na\n\n\u0000',
+          trajectory: trajectory,
+          byteCap: byteCap,
+          maxMessages: 3,
+        ),
+        isNull,
+      );
+      expect(
+        teamsPostMessages(
+          'a\n\na',
+          trajectory: trajectory,
+          byteCap: byteCap,
+          maxMessages: 2,
+        ),
+        hasLength(2),
       );
     });
 
     test('is split at blank lines, each part under the cap, the footer, '
-        'menu and cut-off note on the last only', () {
+        'menu on the last only', () {
       final paragraphs = [for (var i = 0; i < 40; i++) 'p$i ${'x' * 400}'];
-      final reply = CutOffModelOutput(
-        text: paragraphs.join('\n\n'),
-        usage: usage,
-      );
-      final parts = teamsPostActivities(
-        reply,
+      final text = paragraphs.join('\n\n');
+      final parts = teamsPostMessages(
+        text,
         trajectory: trajectory,
+        footer: contextFooter(usage),
         byteCap: 4000,
-      );
+      )!;
       expect(parts.length, greaterThan(1));
       for (final p in parts) {
         expect(_bytes(p), lessThanOrEqualTo(4000));
@@ -211,12 +199,9 @@ void main() {
         expect(_actions(p), isEmpty);
       }
       expect(_actions(parts.last), hasLength(1));
-      expect(_texts(parts.last).skip(1), [
-        '(post cut off)',
-        'context 152k of 200k (76%)',
-      ]);
+      expect(_texts(parts.last).skip(1), ['context 152k of 200k (76%)']);
       // Joined back at the blank lines it was cut at, it is the reply.
-      expect([for (final p in parts) _texts(p).first].join('\n\n'), reply.text);
+      expect([for (final p in parts) _texts(p).first].join('\n\n'), text);
     });
 
     test('a paragraph too long alone is cut at its line breaks', () {
@@ -247,13 +232,7 @@ void main() {
 
     test('a reply that fits is one part, even an empty one', () {
       expect(splitToFit('', (_) => true), ['']);
-      expect(
-        teamsPostActivities(
-          const FinishedModelOutput(text: ''),
-          trajectory: trajectory,
-        ),
-        hasLength(1),
-      );
+      expect(teamsPostMessages('', trajectory: trajectory), hasLength(1));
     });
   });
 }
