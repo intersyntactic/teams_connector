@@ -12,6 +12,10 @@ import 'card_action_verb.dart';
 import 'teams_code_language.dart';
 import 'teams_post_endpoint.dart';
 
+/// The driver that sends a Teams post's requests: the web request driver,
+/// which holds the bot's token and signs each request.
+const teamsPostDriver = 'web-driver';
+
 /// The Bot Connector every Teams post goes through: a conversation's
 /// `serviceUrl` must lie under it.
 const teamsBotConnectorPrefix = 'https://smba.trafficmanager.net/';
@@ -46,17 +50,21 @@ enum TeamsPostShape {
   /// This shape as JSON, the data Nick signs off.
   JsonObject get json => JsonObject.of({
     'platform': teamsPlatform.value,
-    'address': {
-      'base': {
-        'pinned': teamsServiceUrlPin.value,
-        'within': [teamsBotConnectorPrefix],
+    'driver': teamsPostDriver,
+    'webRequests': {
+      'address': {
+        'base': {
+          'pinned': teamsServiceUrlPin.value,
+          'within': [teamsBotConnectorPrefix],
+        },
+        'segments': [
+          _literal('v3'),
+          _literal('conversations'),
+          {'pinned': teamsConversationPin.value},
+          _literal('activities'),
+        ],
       },
-      'segments': [
-        _literal('v3'),
-        _literal('conversations'),
-        {'pinned': teamsConversationPin.value},
-        _literal('activities'),
-      ],
+      'response': teamsPostReadingRule.toJson(),
     },
     'escapeTables': {
       'markdown': <String, Object?>{},
@@ -65,7 +73,6 @@ enum TeamsPostShape {
     'templates': _templates,
     'body': 'activity',
     'maxRequestsPerPost': teamsPostMaxMessages,
-    'response': teamsPostReadingRule.toJson(),
   });
 
   /// This shape, read from [json] as the flight director reads it.
@@ -106,11 +113,13 @@ Map<String, Object?> _list(List<String> of, int min, int max) => {
   'list': {'of': of, 'min': min, 'max': max},
 };
 
+/// A slot holding a run of the post's text, escaped by [table].
 Map<String, Object?> _text(String table) => {
   'text': {
     'escape': table,
     'maxLength': teamsTextSlotMaxLength,
     'nonEmpty': false,
+    'source': 'post',
   },
 };
 

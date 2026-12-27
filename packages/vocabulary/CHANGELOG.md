@@ -26,6 +26,9 @@ platform.
   must lie under `https://smba.trafficmanager.net/`.
 - `teamsPostReadingRule`, `teamsPostMaxMessages`, `teamsMessageByteCap`
   and `TeamsCodeLanguage` move here from is_teams_posting.
+- The shape names its driver, `web-driver` (`teamsPostDriver`), and posts
+  as web requests: its address and response rule are under `webRequests`.
+  Every text slot reads from the post (`"source": "post"`).
 
 ## 0.2.0
 

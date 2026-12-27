@@ -10,6 +10,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         ConversationKind,
         DrawnPost,
         GrantToPost,
+        PostSentAsWebRequests,
         KnownAuthor,
         PostContent,
         PostText,
@@ -566,7 +567,10 @@ void main() {
           content: content,
         ) as DrawnPost, // cast-ok: a short post is drawn
       )!;
-      final posted = switch (grant.outcomeOf([
+      final sending =
+          grant.sending
+              as PostSentAsWebRequests; // cast-ok: Teams' shape posts by web
+      final posted = switch (sending.outcomeOf([
         Ran(
           SuccessfulResponse(
             ResponseStatus.parse(201)! as SuccessfulStatus, // cast-ok: a 2xx

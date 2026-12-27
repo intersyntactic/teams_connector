@@ -22,6 +22,7 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         PostEndpoint,
         PostShape,
         RefusedToDraw,
+        TextSource,
         WhyNotDrawn,
         textSlotSources;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
@@ -64,7 +65,9 @@ AnswerToPostGrant drawTeamsPost({
   }
   // Teams' shapes join no footer to the text, so the text and the footer
   // are sources of their own, in that order.
-  final [text, ...footer] = textSlotSources(shape, content);
+  final sources = textSlotSources(shape, content, TextSource.post);
+  if (sources == null) return refused(WhyNotDrawn.unknownShape);
+  final [text, ...footer] = sources;
   final messages = teamsPostMessages(
     text,
     trajectory: trajectory,

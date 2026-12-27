@@ -1,6 +1,13 @@
 import 'package:checked_json/checked_json.dart' show JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show PostShape, decodePostEndpoint, encodePostEndpoint;
+    show
+        PostAsWebRequests,
+        PostShape,
+        TextSource,
+        decodePostEndpoint,
+        encodePostEndpoint;
+import 'package:is_logbook_vocabulary/is_logbook_vocabulary.dart'
+    show DriverName;
 import 'package:is_teams_vocabulary/is_teams_vocabulary.dart';
 import 'package:test/test.dart';
 
@@ -22,6 +29,21 @@ void main() {
         expect(read.platform, teamsPlatform);
       }
     });
+
+    test('is sent by the web request driver, as web requests', () {
+      final shape = TeamsPostShape.linksLive.shape;
+      expect(shape.driver, DriverName.parse('web-driver'));
+      expect(shape.delivery, isA<PostAsWebRequests>());
+    });
+
+    test(
+      'holds only runs of the post in its text slots, never a card text',
+      () {
+        final slots = TeamsPostShape.linksLive.shape.textSlots;
+        expect(slots, isNotEmpty);
+        expect({for (final slot in slots) slot.source}, {TextSource.post});
+      },
+    );
 
     test('pins exactly the service URL and the conversation', () {
       expect(TeamsPostShape.linksLive.shape.pinNames, {
