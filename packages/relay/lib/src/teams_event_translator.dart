@@ -1,7 +1,7 @@
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show ApprovedVerdict, HeldOffVerdict, VerdictOnShownMessage;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, ConversationKind, PostsUnderWebAddress;
+    show AddressInExternalSystem, ConversationKind;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 
 import 'teams_event.dart';
@@ -13,7 +13,7 @@ import 'teams_said.dart';
 
 /// The source the Teams relay records its events under, so they are
 /// `teams-event` entries, and the one this translator reads.
-final teamsEventSource = RelayedEventSource.parse('teams')!;
+final teamsEventSource = RelayedEventSource.of(teamsPlatform);
 
 /// The Teams translator, which the relay runs on each delivery it records:
 /// what that delivery is, in the docking station's terms. It reads only the
@@ -97,14 +97,8 @@ Translation? _read(TeamsEvent event) {
   // The gate held serviceUrl to the token's `serviceurl` claim, so the
   // origin is the one Microsoft signed for; the path is the conversation.
   // Teams' Bot Connector takes a post under a web address that names
-  // the conversation.
-  final postEndpoint = switch (teamsPostEndpoint(
-    event.serviceUrl,
-    event.conversation,
-  )) {
-    final prefix? => PostsUnderWebAddress(prefix),
-    null => null,
-  };
+  // the conversation. Which of Teams' shapes a post takes is the agency's.
+  final postEndpoint = teamsPostEndpoint(event.serviceUrl, event.conversation);
   switch (event) {
     case TeamsMessage():
       final key = EventKey.parse('message:${event.id.value}');

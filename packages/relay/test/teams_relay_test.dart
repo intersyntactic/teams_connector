@@ -7,7 +7,7 @@ import 'package:checked_json/checked_json.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_relay/is_relay.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
-    show RelayedEvent, Translations, Unreadable, encodeRelayedDelivery;
+    show EntriesToWrite, RelayedEvent, encodeRelayedTranslations;
 import 'package:is_teams_relay/is_teams_relay.dart';
 import 'package:test/test.dart';
 
@@ -77,6 +77,7 @@ void main() {
   late HttpClient client;
   late List<String> logged;
   late BotFrameworkKeysFromFile keys;
+  late KeptInMemory raw;
 
   final dialog = TeamsDialog.of(
     title: 'Call settings',
@@ -87,6 +88,7 @@ void main() {
     logged = [];
     logbook = await _FakeLogbook.start();
     keys = keysFromFile();
+    raw = KeptInMemory();
     final relay = RelayServer.projecting(
       check: TeamsDeliveryCheck(
         spec: TeamsSourceSpec(
@@ -97,6 +99,7 @@ void main() {
         keys: keys,
       ),
       translator: const TeamsEventTranslator(),
+      rawDeliveries: raw,
       logbook: logbook.socket,
       path: RelayPath.parse('/api/messages')!,
       budget: const Duration(seconds: 2),
@@ -133,30 +136,34 @@ void main() {
     );
   }
 
-  /// What every entry recorded so far holds as evidence, as text: all of it
-  /// after the head line, which is the time and the translations.
+  /// Everything kept so far, as text: every entry recorded, and every
+  /// delivery's bytes the raw store was handed.
   String recordedText() => [
-    for (final (_, entry) in logbook.recorded)
-      utf8.decode(entry.sublist(entry.indexOf(0x0a) + 1)),
+    for (final (_, entry) in logbook.recorded) utf8.decode(entry),
+    for (final event in raw.kept) utf8.decode(event.bytes),
   ].join('\n');
 
-  test('records a message as its projection, then 200', () async {
+  test('records what a message translates to, keeps its projection, then '
+      '200', () async {
     final bytes = Uint8List.fromList(projectedBytes(message()));
     final (status, body, _) = await post(message());
     expect(status, 200);
     expect(body, isEmpty);
-    final event = RelayedEvent(
-      source: teamsEventSource,
-      receivedAt: now,
-      bytes: bytes,
+    final event = RelayedEvent(source: teamsEventSource, bytes: bytes);
+    final entries =
+        (encodeRelayedTranslations(
+              event,
+              const TeamsEventTranslator().translate(event),
+            ) as EntriesToWrite) // cast-ok: a message translates to one
+            .entries;
+    expect(
+      [
+        for (final (kind, entry) in logbook.recorded)
+          (kind, utf8.decode(entry)),
+      ],
+      [for (final (kind, entry) in entries) (kind.name, utf8.decode(entry))],
     );
-    final (kind, entry) = encodeRelayedDelivery(
-      event,
-      translations: const TeamsEventTranslator().translate(event),
-    );
-    final (recordedKind, recordedEntry) = logbook.recorded.single;
-    expect(recordedKind, kind.name);
-    expect(recordedEntry, entry);
+    expect(raw.kept.single.bytes, bytes);
   });
 
   group('the body cap', () {
@@ -206,30 +213,25 @@ void main() {
     },
   };
 
-  test('answers call settings opened with the dialog once recorded', () async {
+  test('answers call settings opened with the dialog, recording nothing, '
+      'since an opened dialog is nothing to admit', () async {
     final (status, body, _) = await post(openSettings);
     expect(status, 200);
     expect(jsonDecode(body), dialog.response.asUncheckedMap());
-    expect(logbook.recorded, hasLength(1));
+    expect(logbook.recorded, isEmpty);
   });
 
   for (final (what, body) in undecodableBodies) {
-    test('records only that a body it cannot decode came, then 200: '
-        '$what', () async {
+    test('records nothing of a body it cannot decode, and keeps only that '
+        'one came, then 200: $what', () async {
       final (status, answer, _) = await post(null, body: body);
       expect(status, 200);
       expect(answer, isEmpty);
-      final (_, entry) = encodeRelayedDelivery(
-        RelayedEvent(
-          source: teamsEventSource,
-          receivedAt: now,
-          bytes: utf8.encode(
-            '{"projection":$teamsProjectionVersion,"unreadable":"decode"}',
-          ),
-        ),
-        translations: Translations.one(const Unreadable()),
+      expect(logbook.recorded, isEmpty);
+      expect(
+        utf8.decode(raw.kept.single.bytes),
+        '{"projection":$teamsProjectionVersion,"unreadable":"decode"}',
       );
-      expect(logbook.recorded.single.$2, entry);
       expect(logged.join('\n'), isNot(contains('SECRET')));
     });
   }
@@ -304,15 +306,29 @@ void main() {
     );
   });
 
-  test('records a resend again: the docking station decides it once', () async {
-    await post(message());
-    await post(message());
-    expect(logbook.recorded, hasLength(2));
+  test(
+    'writes a resend as the same entry, which the logbook holds once',
+    () async {
+      await post(message());
+      await post(message());
+      expect(logbook.recorded, hasLength(2));
+      final [(firstKind, first), (secondKind, second)] = logbook.recorded;
+      expect(secondKind, firstKind);
+      expect(utf8.decode(second), utf8.decode(first));
+    },
+  );
+
+  test('with the logbook failing, answers a message 503', () async {
+    logbook.answer = _Answer.failed;
+    final (status, body, _) = await post(message());
+    expect(status, 503);
+    expect(body, isEmpty);
   });
 
-  test('with the logbook failing, answers 503 and no dialog', () async {
+  test('with the logbook failing, answers a card press 503 and no '
+      'acknowledgement', () async {
     logbook.answer = _Answer.failed;
-    final (status, body, _) = await post(openSettings);
+    final (status, body, _) = await post(cardAction());
     expect(status, 503);
     expect(body, isEmpty);
   });
@@ -443,6 +459,7 @@ void main() {
           keys: noUsableKeys(),
         ),
         translator: const TeamsEventTranslator(),
+        rawDeliveries: KeptInMemory(),
         logbook: logbook.socket,
         path: RelayPath.parse('/api/messages')!,
         budget: const Duration(seconds: 2),

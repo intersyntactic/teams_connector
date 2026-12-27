@@ -21,7 +21,7 @@ dependency_overrides:
   is_relayed_event_vocabulary:
     git:
       url: https://github.com/intersyntactic/relayed_event_vocabulary
-      ref: 0c6244357b5d62f50e0420474792b219105f2e38
+      ref: 5f9c4c56768f0bc438c100fa5c74b235945f1093
   is_node_vocabulary:
     git:
       url: https://github.com/intersyntactic/node_vocabulary
@@ -29,4 +29,4 @@ dependency_overrides:
   is_relay:
     git:
       url: https://github.com/intersyntactic/relay
-      ref: d9869d8d7d1f39c44e4db32a718eeb3ff0431fdf
+      ref: 12889bad26582b193fc1aa236b609e6227d1086e

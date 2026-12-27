@@ -40,6 +40,7 @@ void main() {
           keys: keys,
         ),
         translator: const TeamsEventTranslator(),
+        rawDeliveries: KeptInMemory(),
         logbook: LogbookSocket.parse(socket!)!,
         path: RelayPath.parse('/api/messages')!,
         budget: const Duration(seconds: 12),
@@ -63,8 +64,9 @@ void main() {
 
       stdout.writeln('status ${res.statusCode}');
       stdout.writeln('log    ${logged.single}');
-      // What the entry should hold: the projection, not the body sent.
-      stdout.writeln('entry  ${base64Encode(projectedBytes(activity))}');
+      // What the entry names: the sha256 of the projection, not of the
+      // body sent.
+      stdout.writeln('bytes  ${base64Encode(projectedBytes(activity))}');
       expect(res.statusCode, switch (expectation) {
         'recorded' => 200,
         'unrecorded' => 503,

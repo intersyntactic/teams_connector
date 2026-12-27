@@ -100,9 +100,7 @@ String teamsCodeTemplate(TeamsCodeLanguage language) =>
 
 Map<String, Object?> _literal(Object? value) => {'literal': value};
 
-Map<String, Object?> _object(Map<String, Object?> fields) => {
-  'object': fields,
-};
+Map<String, Object?> _object(Map<String, Object?> fields) => {'object': fields};
 
 Map<String, Object?> _list(List<String> of, int min, int max) => {
   'list': {'of': of, 'min': min, 'max': max},

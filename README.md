@@ -9,14 +9,15 @@ or approval plugs into this one rather than speaking Teams itself.
 It is a pub workspace of three packages:
 
 - `packages/relay`, `is_teams_relay`: receives what Teams delivers, checks
-  it, records a closed projection of it and translates it into logbook
-  entries. The programs `teams-relay` and `fetch-teams-keys`.
-- `packages/posting`, `is_teams_posting`: draws the agent's post as Teams
-  messages and cards and the requests that post it, for the airlock to
-  decide. It never sends anything itself. The program `teams-post-drawing`.
+  it, makes a closed projection of it and translates that into logbook
+  entries, one per event. The programs `teams-relay` and
+  `fetch-teams-keys`.
+- `packages/posting`, `is_teams_posting`: draws a granted post as the
+  bodies of Teams messages and cards, for the flight director to check
+  against Teams' post shape. It never sends anything itself.
 - `packages/vocabulary`, `is_teams_vocabulary`: what the two agree on:
-  Teams' ids, where a post to a conversation goes, and the verbs a card
-  sends.
+  Teams' ids, where a post to a conversation goes, the post shape as data,
+  and the verbs a card sends.
 
 ## Shape
 
@@ -197,13 +198,15 @@ The way in is here: the relay (`packages/relay/bin/teams_relay.dart`, on is_rela
 file the machine's key fetcher writes (`packages/relay/bin/fetch_teams_keys.dart`,
 `packages/relay/lib/src/bot_framework_keys_file.dart`), passes each
 delivery through the gate (`packages/relay/lib/src/teams_gate.dart`), and records the
-`TeamsEvent` projection it makes (`packages/relay/lib/src/teams_event.dart`). The docking
-station reads each recorded projection back through `TeamsEventTranslator`
-(`packages/relay/lib/src/teams_event_translator.dart`). The way out
-is described, never sent: `packages/posting/lib/src/teams_requests.dart` turns a post, a
-reply or an edit into a request the airlock decides and the web driver signs
-and sends. The module holds no bot secret. Still to come: cards drawn from a
-shape's fields.
+`TeamsEvent` projection it makes (`packages/relay/lib/src/teams_event.dart`), translated
+by `TeamsEventTranslator` (`packages/relay/lib/src/teams_event_translator.dart`) into
+one entry per event. The way out is described, never sent: Teams' post shape
+(`packages/vocabulary/lib/src/teams_post_shape.dart`) is data an agency signs
+off, `drawTeamsPost` (`packages/posting/lib/src/teams_post_drawing.dart`) draws a
+granted post's bodies, and the flight director checks each against the shape
+before anything goes. The connector holds no bot secret. Still to come: card
+edits (a press's "Closing…") as a shape of their own, and the
+links-escaped shape.
 
 ## Installing the bot in a tenant
 
@@ -229,18 +232,20 @@ dart run packages/relay/bin/fetch_teams_keys.dart /var/lib/intersyntactic-teams-
 TEAMS_APP_IDS=<the bots' app ids, comma-separated> TEAMS_TENANT_ALLOWLIST=<tenant ids, comma-separated> \
 LOGBOOK_SOCKET=<the logbook's writer's Unix socket> \
 TEAMS_KEYS_FILE=/var/lib/intersyntactic-teams-keys/keys.json \
+RAW_DELIVERIES_ROOT=<a 0700 directory of the relay's own> \
   dart run packages/relay/bin/teams_relay.dart
 ```
 
 It listens on `127.0.0.1:8087` for a TLS proxy in front. The bot's messaging
-endpoint is `https://<host>/api/messages`. Every accepted activity's
-projection, never its body, is recorded with the logbook's one writer, as a
-`teams-event` entry, before
-Teams gets its response. The kind names the source, so the writer's sender
-table, which lets only the relay's user send `teams-event`, vouches that
-every such entry came through the gate. The relay keeps
-nothing of its own, so it builds and runs compiled as well as from
-source.
+endpoint is `https://<host>/api/messages`. Each event translated from an
+accepted activity's projection is recorded with the logbook's one writer, as
+a `teams-event` entry, before Teams gets its response; an activity with
+nothing to admit writes nothing. The kind names the source, so the writer's
+sender table, which lets only the relay's user send `teams-event`, vouches
+that every such entry came through the gate. The projection itself, never
+the activity's body, is kept for 30 days under `RAW_DELIVERIES_ROOT`, named
+by the sha256 each entry carries, so a translation can be checked against
+what it was made from.
 For the arm64 box:
 
 ```

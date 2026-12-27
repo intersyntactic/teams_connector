@@ -3,7 +3,7 @@ description: >-
   Teams posting: the drawing of a granted post as Teams messages and
   cards, checked by the flight director against Teams' post shape, or
   refused when it doesn't fit. It sends nothing itself.
-version: 0.2.1
+version: 0.3.0
 repository: https://github.com/intersyntactic/teams_connector
 resolution: workspace
 
@@ -15,7 +15,7 @@ dependencies:
   is_conversation_vocabulary: ^0.17.0
   is_model_vocabulary: ^0.10.0
   is_node_vocabulary: ^0.1.1
-  is_teams_vocabulary: ^0.2.0
+  is_teams_vocabulary: ^0.3.0
 
 dev_dependencies:
   is_account_vocabulary: ^0.2.0

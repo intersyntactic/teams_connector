@@ -2,7 +2,7 @@ name: is_teams_vocabulary
 description: >-
   What Teams' relay and posting must agree on: Teams' ids, where a post to a
   Teams conversation goes, and the verbs a Teams card sends.
-version: 0.2.0
+version: 0.3.0
 repository: https://github.com/intersyntactic/teams_connector
 resolution: workspace
 

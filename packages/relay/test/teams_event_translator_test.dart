@@ -5,15 +5,11 @@ import 'package:checked_json/checked_json.dart';
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show ApprovedVerdict, HeldOffVerdict;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show
-        AddressInExternalSystem,
-        ConversationKind,
-        KnownAuthor,
-        PostsUnderWebAddress,
-        UnknownAuthor;
+    show AddressInExternalSystem, ConversationKind, KnownAuthor, UnknownAuthor;
+import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart';
-import 'package:is_teams_posting/is_teams_posting.dart' show drawTeamsPost;
+import 'package:is_teams_posting/is_teams_posting.dart' show teamsPostMessages;
 import 'package:is_teams_relay/is_teams_relay.dart';
 import 'package:is_teams_vocabulary/is_teams_vocabulary.dart';
 import 'package:test/test.dart';
@@ -25,11 +21,8 @@ RelayedEvent recorded(Map<String, Object?> activity) =>
     recordedBytes(projectedBytes(activity));
 
 /// [bytes] as the relay hands them to its translator.
-RelayedEvent recordedBytes(List<int> bytes) => RelayedEvent(
-  source: teamsEventSource,
-  receivedAt: DateTime.utc(2026, 11, 15, 9, 45, 11),
-  bytes: Uint8List.fromList(bytes),
-);
+RelayedEvent recordedBytes(List<int> bytes) =>
+    RelayedEvent(source: teamsEventSource, bytes: Uint8List.fromList(bytes));
 
 /// What [bytes] translate to, from the translator's start.
 Translation translatedBytes(List<int> bytes) {
@@ -560,11 +553,10 @@ void main() {
       expect(asked.trajectory, TrajectoryId.parse(trajectoryHex));
     });
 
-    test('of the Close on a reply drawTeamsPost drew names the '
-        'trajectory '
-        'it was built with', () {
+    test('of the Close on a post teamsPostMessages drew names the '
+        'trajectory it was built with', () {
       final trajectory = TrajectoryId.parse(trajectoryHex)!;
-      final reply = drawTeamsPost('hi', trajectory: trajectory).last;
+      final reply = teamsPostMessages('hi', trajectory: trajectory)!.last;
       final card = JsonObject.decode(jsonEncode(reply))
           .objects('attachments')
           .single
@@ -743,7 +735,7 @@ void main() {
       expect(chat, isNotNull);
       expect(
         translated.map((r) => (r as AddressedEvent).postEndpoint),
-        everyElement(PostsUnderWebAddress(chat!)),
+        everyElement(chat),
       );
     });
 
@@ -767,7 +759,7 @@ void main() {
       ]);
       expect(
         (r as MessageSaid).postEndpoint,
-        PostsUnderWebAddress(teamsPostEndpoint(Uri.parse(serviceUrl), thread)!),
+        teamsPostEndpoint(Uri.parse(serviceUrl), thread),
       );
     });
 
@@ -778,7 +770,7 @@ void main() {
       ]);
       expect(
         (r as MessageSaid).postEndpoint,
-        PostsUnderWebAddress(teamsPostEndpoint(Uri.parse(au), 'a:1personal')!),
+        teamsPostEndpoint(Uri.parse(au), 'a:1personal'),
       );
     });
   });
@@ -833,4 +825,66 @@ void main() {
       }
     });
   });
+
+  group('every delivery the relay takes in', () {
+    final deliveries = {
+      'a message': message(),
+      'a message from Bea': fromBea('act-1'),
+      'a quote': quotingBea(fromBea('act-2'), '1730881000000'),
+      'Approve': pressed('approve'),
+      'Not yet': pressed('notyet'),
+      'Edit': pressed('edit'),
+      'Close': closePressed(trajectory: trajectoryHex),
+      'Close naming nothing': closePressed(),
+      'a join': added(),
+      'a join with people': added(alsoAdded: ['29:1bea', '29:1cyd']),
+      'a join of another bot': added(alsoAdded: ['28:$otherAppId']),
+      for (final (why, body) in undecodableBodies)
+        'undecodable: $why': utf8.encode(body),
+    };
+    Translations translate(Object delivery) =>
+        const TeamsEventTranslator().translate(recordedOf(delivery));
+
+    test('names the same events however often it is translated, since the '
+        'docking station decides once for each address and key', () {
+      for (final MapEntry(key: name, value: delivery) in deliveries.entries) {
+        expect(
+          compareEventIdentities(translate(delivery), translate(delivery)),
+          isEmpty,
+          reason: name,
+        );
+      }
+    });
+
+    test("is written as entries that read back as Teams', naming only "
+        "Teams' addresses and actors", () {
+      var written = 0;
+      for (final MapEntry(key: name, value: delivery) in deliveries.entries) {
+        final event = recordedOf(delivery);
+        switch (encodeRelayedTranslations(event, translate(delivery))) {
+          case EntriesToWrite(:final entries):
+            for (final (kind, body) in entries) {
+              written++;
+              expect(kind.name, 'teams-event', reason: name);
+              expect(
+                RelayedTranslation.read(ObjectId.of(body), kind, body),
+                isA<EntryRead>(),
+                reason: name,
+              );
+            }
+          case TranslationNamesAnotherPlatform(:final item):
+            fail('$name: item $item names another platform');
+        }
+      }
+      expect(written, greaterThan(5));
+    });
+  });
 }
+
+/// [delivery], an activity or bytes as they arrived, as the relay hands it
+/// to its translator.
+RelayedEvent recordedOf(Object delivery) => switch (delivery) {
+  final Map<String, Object?> activity => recorded(activity),
+  final List<int> bytes => recordedBytes(bytes),
+  _ => throw ArgumentError.value(delivery, 'delivery'),
+};
