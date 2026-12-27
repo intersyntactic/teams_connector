@@ -16,7 +16,7 @@ const conversation = '19:abc@thread.tacv2;messageid=1700000000000';
 bool admitted(String serviceUrl, {String to = conversation}) {
   final endpoint = teamsPostEndpoint(Uri.parse(serviceUrl), to);
   return endpoint != null &&
-      TeamsPostShape.linksLive.shape.admitsPins(endpoint.pinMap);
+      TeamsPostShape.values.every((s) => s.shape.admitsPins(endpoint.pinMap));
 }
 
 void main() {
@@ -31,9 +31,42 @@ void main() {
     });
 
     test('is sent by the web request driver, as web requests', () {
-      final shape = TeamsPostShape.linksLive.shape;
-      expect(shape.driver, DriverName.parse('web-driver'));
-      expect(shape.delivery, isA<PostAsWebRequests>());
+      for (final s in TeamsPostShape.values) {
+        expect(s.shape.driver, DriverName.parse('web-driver'));
+        expect(s.shape.delivery, isA<PostAsWebRequests>());
+      }
+    });
+
+    test('of an approval card is one message, holding each card text once '
+        'and none empty', () {
+      final shape = TeamsPostShape.approvalCard.shape;
+      expect(shape.maxRequestsPerPost, 1);
+      expect(
+        [for (final slot in shape.textSlots) slot.source],
+        unorderedEquals([
+          TextSource.whatItDoes,
+          TextSource.change,
+          TextSource.why,
+        ]),
+      );
+      expect(shape.textSlots.every((slot) => slot.nonEmpty), isTrue);
+    });
+
+    test('of an approval card shows every character this SDK knows as a '
+        'control or a format one, but tab and line feed', () {
+      final unseen = RegExp(r'[\p{Cc}\p{Cf}]', unicode: true);
+      bool listed(int rune) => hiddenCharacterRanges.any(
+        (range) => range.$1 <= rune && rune <= range.$2,
+      );
+      expect([
+        for (var rune = 0; rune <= 0x10FFFF; rune++)
+          if ((rune < 0xD800 || rune > 0xDFFF) &&
+              rune != 0x09 &&
+              rune != 0x0A &&
+              unseen.hasMatch(String.fromCharCode(rune)) &&
+              !listed(rune))
+            rune.toRadixString(16),
+      ], isEmpty);
     });
 
     test(

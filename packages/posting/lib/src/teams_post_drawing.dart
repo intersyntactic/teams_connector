@@ -17,7 +17,10 @@ import 'package:checked_json/checked_json.dart' show JsonObject;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
         AnswerToPostGrant,
+        ApprovalCardContent,
+        ApprovedText,
         DrawnPost,
+        EscapeTableName,
         PostContent,
         PostEndpoint,
         PostShape,
@@ -32,6 +35,10 @@ import 'package:is_teams_vocabulary/is_teams_vocabulary.dart'
     show
         CardActionVerb,
         TeamsPostShape,
+        teamsApprovalChangeTable,
+        teamsApprovalHeadings,
+        teamsApprovalMaxLengths,
+        teamsApprovalWordsTable,
         teamsMessageByteCap,
         teamsPostMaxMessages;
 
@@ -45,6 +52,10 @@ import 'teams_post_markdown.dart';
 /// [teamsPostMaxMessages] messages or a piece that no message can hold
 /// (`tooLong`). Never throws.
 ///
+/// An approval card's three texts are drawn only under
+/// [TeamsPostShape.approvalCard], each whole and in one message, or refused
+/// `tooLong` when one passes its limit in [teamsApprovalMaxLengths].
+///
 /// The text and the footer are each of [textSlotSources], the strings the
 /// check holds every text slot against, so each text a card holds is a
 /// run of one of them.
@@ -53,33 +64,113 @@ AnswerToPostGrant drawTeamsPost({
   required EntryId post,
   required PostShape shape,
   required PostEndpoint to,
-  required PostContent content,
+  required ApprovedText content,
 }) {
   RefusedToDraw refused(WhyNotDrawn why) =>
       RefusedToDraw(trajectory: trajectory, post: post, why: why);
 
-  if (TeamsPostShape.of(shape) == null ||
+  final drawnAs = TeamsPostShape.of(shape);
+  if (drawnAs == null ||
       to.platform != shape.platform ||
       !shape.admitsPins(to.pinMap)) {
     return refused(WhyNotDrawn.unknownShape);
   }
-  // Teams' shapes join no footer to the text, so the text and the footer
-  // are sources of their own, in that order.
-  final sources = textSlotSources(shape, content, TextSource.post);
-  if (sources == null) return refused(WhyNotDrawn.unknownShape);
-  final [text, ...footer] = sources;
-  final messages = teamsPostMessages(
-    text,
-    trajectory: trajectory,
-    footer: footer.firstOrNull,
-  );
+  final List<Map<String, Object?>>? messages;
+  switch ((drawnAs, content)) {
+    case (TeamsPostShape.linksLive, PostContent()):
+      // This shape joins no footer to the text, so the text and the footer
+      // are sources of their own, in that order.
+      final [text, ...footer] = textSlotSources(
+        shape,
+        content,
+        TextSource.post,
+      )!; // a post always has a post's text
+      messages = teamsPostMessages(
+        text,
+        trajectory: trajectory,
+        footer: footer.firstOrNull,
+      );
+    case (TeamsPostShape.approvalCard, final ApprovalCardContent card):
+      messages = _approvalCard(shape, card);
+    case (TeamsPostShape.linksLive, ApprovalCardContent()) ||
+        (TeamsPostShape.approvalCard, PostContent()):
+      return refused(WhyNotDrawn.unknownShape);
+  }
   if (messages == null) return refused(WhyNotDrawn.tooLong);
   return DrawnPost.of(
     trajectory: trajectory,
     post: post,
     bodies: [for (final message in messages) JsonObject.of(message)],
-  )!; // teamsPostMessages draws at least one message
+  )!; // each drawing holds at least one message
 }
+
+/// [content] as [TeamsPostShape.approvalCard]'s one message, or null when a
+/// text is longer than its slot.
+List<Map<String, Object?>>? _approvalCard(
+  PostShape shape,
+  ApprovalCardContent content,
+) {
+  String? shown(TextSource source, String table, int maxLength) {
+    final text = shape.escapeTables[EscapeTableName.parse(table)!]!
+        .escape(textSlotSources(shape, content, source)!.single)
+        .text; // the card's shape holds both tables, and a card every source
+    return text.length > maxLength ? null : text;
+  }
+
+  final whatItDoes = shown(
+    TextSource.whatItDoes,
+    teamsApprovalWordsTable,
+    teamsApprovalMaxLengths.whatItDoes,
+  );
+  final change = shown(
+    TextSource.change,
+    teamsApprovalChangeTable,
+    teamsApprovalMaxLengths.change,
+  );
+  final why = shown(
+    TextSource.why,
+    teamsApprovalWordsTable,
+    teamsApprovalMaxLengths.why,
+  );
+  if (whatItDoes == null || change == null || why == null) return null;
+  return [
+    _message(
+      body: [
+        _heading(teamsApprovalHeadings.whatItDoes),
+        _plainText(whatItDoes),
+        _heading(teamsApprovalHeadings.change),
+        _plainText(change, monospace: true),
+        {
+          'type': 'Container',
+          'style': 'emphasis',
+          'items': [_heading(teamsApprovalHeadings.why), _plainText(why)],
+        },
+      ],
+      actions: [
+        for (final (title, verb) in [
+          ('Approve', CardActionVerb.approve),
+          ('Refuse', CardActionVerb.notYet),
+        ])
+          {'type': 'Action.Execute', 'title': title, 'verb': verb.asSent},
+      ],
+    ),
+  ];
+}
+
+Map<String, Object?> _heading(String text) => {
+  'type': 'TextBlock',
+  'text': text,
+  'weight': 'Bolder',
+  'wrap': true,
+};
+
+/// [text] as a TextRun, which reads no markdown.
+Map<String, Object?> _plainText(String text, {bool monospace = false}) => {
+  'type': 'RichTextBlock',
+  'inlines': [
+    {'type': 'TextRun', 'text': text, if (monospace) 'fontType': 'Monospace'},
+  ],
+};
 
 /// The post [text] drawn for Teams: the messages it shows as, in posting
 /// order, each [byteCap] or less once encoded, the last carrying [footer]
@@ -237,15 +328,39 @@ final class _PastByteCap implements Exception {
   const _PastByteCap();
 }
 
-/// One message: an Adaptive Card 1.5, the shape that rendered in every
-/// tenant tried, holding [blocks], then the [footer] when there is one. A post's last message [closes] its trajectory:
-/// "Close trajectory" as a secondary action, which Teams draws in the
-/// card's overflow menu rather than as a button, its data naming the
-/// trajectory. A press is read as [CardActionVerb.close].
+/// One message of a post: [blocks], then the [footer] when there is one. A
+/// post's last message [closes] its trajectory: "Close trajectory" as a
+/// secondary action, which Teams draws in the card's overflow menu rather
+/// than as a button, its data naming the trajectory. A press is read as
+/// [CardActionVerb.close].
 Map<String, Object?> _activity(
   List<PostMarkdownBlock> blocks, {
   required TrajectoryId? closes,
   required String? footer,
+}) => _message(
+  body: [
+    for (final block in blocks) block.cardElement,
+    if (footer != null)
+      {'type': 'TextBlock', 'text': footer, 'wrap': true, 'isSubtle': true},
+  ],
+  actions: closes == null
+      ? null
+      : [
+          {
+            'type': 'Action.Execute',
+            'title': 'Close trajectory',
+            'verb': CardActionVerb.close.asSent,
+            'data': {'trajectory': closes.hex},
+            'mode': 'secondary',
+          },
+        ],
+);
+
+/// An activity holding one Adaptive Card 1.5, the version that rendered in
+/// every tenant tried.
+Map<String, Object?> _message({
+  required List<Map<String, Object?>> body,
+  required List<Map<String, Object?>>? actions,
 }) => {
   'type': 'message',
   'attachments': [
@@ -255,26 +370,8 @@ Map<String, Object?> _activity(
         r'$schema': 'http://adaptivecards.io/schemas/adaptive-card.json',
         'type': 'AdaptiveCard',
         'version': '1.5',
-        'body': [
-          for (final block in blocks) block.cardElement,
-          if (footer != null)
-            {
-              'type': 'TextBlock',
-              'text': footer,
-              'wrap': true,
-              'isSubtle': true,
-            },
-        ],
-        if (closes != null)
-          'actions': [
-            {
-              'type': 'Action.Execute',
-              'title': 'Close trajectory',
-              'verb': CardActionVerb.close.asSent,
-              'data': {'trajectory': closes.hex},
-              'mode': 'secondary',
-            },
-          ],
+        'body': body,
+        'actions': ?actions,
       },
     },
   ],

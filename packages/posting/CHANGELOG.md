@@ -13,6 +13,10 @@ r5: posting draws; the flight director checks.
   endpoint it won't take, `tooLong` past 10 messages or for a piece no
   message holds. It never throws. Text and footer come from
   `textSlotSources`.
+- It draws an `ApprovalCardContent` under `TeamsPostShape.approvalCard`, one
+  message with Approve and Refuse, and refuses a card under a post's shape or
+  a post under a card's (`unknownShape`), or a text past its limit
+  (`tooLong`).
 - `teamsPostMessages` is the drawing as plain activities, null where it
   can't fit.
 - Every text a card holds is a run of the post or its footer: a quote is

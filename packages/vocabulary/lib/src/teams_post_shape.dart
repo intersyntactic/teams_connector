@@ -9,6 +9,7 @@ import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show CreationReadingRule, JsonFieldName, JsonKey, JsonPath, RefusingStatus;
 
 import 'card_action_verb.dart';
+import 'hidden_characters.dart';
 import 'teams_code_language.dart';
 import 'teams_post_endpoint.dart';
 
@@ -36,7 +37,7 @@ const teamsTextSlotMaxLength = teamsMessageByteCap;
 /// flight director picks the one whose platform and pins are the
 /// conversation's.
 ///
-/// Every message is an Adaptive Card 1.5 activity. Its body is a list of
+/// Every message is an Adaptive Card 1.5 activity. A post's body is a list of
 /// prose, headings, code, tables and quotes, each holding a run of the
 /// post's text, and a subtle footer holding the footer; the last message
 /// carries "Close trajectory" in the card's menu, its data naming the
@@ -45,7 +46,21 @@ const teamsTextSlotMaxLength = teamsMessageByteCap;
 enum TeamsPostShape {
   /// TextBlock markdown as the model wrote it, so `[label](url)` is a live
   /// link whose label may hide its target.
-  linksLive;
+  linksLive,
+
+  /// A card a person presses Approve or Refuse on, in one message: the
+  /// flight director's account of the action, the action exactly as it will
+  /// be granted, then the agent's reason, each whole and under a fixed
+  /// heading. The agent's words come last, in a shaded box, so they can't
+  /// pass for the account above them.
+  ///
+  /// Each text is a TextRun, which reads no markdown, so what is approved
+  /// is what is seen. It is never a CodeBlock, which Teams cuts to ten lines
+  /// until the reader expands it. A character that can't be seen is shown
+  /// by its code point, and each line end in the action is marked. The
+  /// limits in [teamsApprovalMaxLengths] keep every card that fits this shape
+  /// within [teamsMessageByteCap].
+  approvalCard;
 
   /// This shape as JSON, the data Nick signs off.
   JsonObject get json => JsonObject.of({
@@ -66,13 +81,25 @@ enum TeamsPostShape {
       },
       'response': teamsPostReadingRule.toJson(),
     },
-    'escapeTables': {
-      'markdown': <String, Object?>{},
-      'code': <String, Object?>{},
+    ...switch (this) {
+      linksLive => {
+        'escapeTables': {
+          'markdown': <String, Object?>{},
+          'code': <String, Object?>{},
+        },
+        'templates': _templates,
+        'maxRequestsPerPost': teamsPostMaxMessages,
+      },
+      approvalCard => {
+        'escapeTables': {
+          teamsApprovalWordsTable: shownHiddenCharacters,
+          teamsApprovalChangeTable: {...shownHiddenCharacters, '\n': '↵\n'},
+        },
+        'templates': _approvalTemplates,
+        'maxRequestsPerPost': 1,
+      },
     },
-    'templates': _templates,
     'body': 'activity',
-    'maxRequestsPerPost': teamsPostMaxMessages,
   });
 
   /// This shape, read from [json] as the flight director reads it.
@@ -111,6 +138,11 @@ Map<String, Object?> _object(Map<String, Object?> fields) => {'object': fields};
 
 Map<String, Object?> _list(List<String> of, int min, int max) => {
   'list': {'of': of, 'min': min, 'max': max},
+};
+
+/// A list of exactly these templates, one each, in this order.
+Map<String, Object?> _inOrder(List<String> templates) => {
+  'listInOrder': templates,
 };
 
 /// A slot holding a run of the post's text, escaped by [table].
@@ -219,4 +251,116 @@ final _templates = <String, Object?>{
     }),
     'mode': _literal('secondary'),
   }),
+};
+
+/// The escape table for an approval card's words: hidden characters shown.
+const teamsApprovalWordsTable = 'words';
+
+/// The escape table for an approval card's action: hidden characters shown,
+/// and each line end marked, so a line can't pass for part of another.
+const teamsApprovalChangeTable = 'change';
+
+/// The most UTF-16 code units each text of an approval card holds, once
+/// escaped. A unit is at most three bytes of the message, so the three and
+/// the card around them always fit in [teamsMessageByteCap].
+const teamsApprovalMaxLengths = (whatItDoes: 2000, change: 5600, why: 1000);
+
+/// The headings of an approval card, above the text each names.
+const teamsApprovalHeadings = (
+  whatItDoes: 'What this does',
+  change: 'Exactly what will be done',
+  why: "The agent's reason, in its own words",
+);
+
+Map<String, Object?> _approvalHeading(String text) => _object({
+  'type': _literal('TextBlock'),
+  'text': _literal(text),
+  'weight': _literal('Bolder'),
+  'wrap': _literal(true),
+});
+
+/// One approved text, whole, as a TextRun.
+Map<String, Object?> _approvalText({
+  required String source,
+  required String table,
+  required int maxLength,
+  bool monospace = false,
+}) => _object({
+  'type': _literal('TextRun'),
+  'text': {
+    'text': {
+      'escape': table,
+      'maxLength': maxLength,
+      'nonEmpty': true,
+      'source': source,
+    },
+  },
+  if (monospace) 'fontType': _literal('Monospace'),
+});
+
+Map<String, Object?> _richText(String run) => _object({
+  'type': _literal('RichTextBlock'),
+  'inlines': _list([run], 1, 1),
+});
+
+Map<String, Object?> _verdictButton(String title, CardActionVerb verb) =>
+    _object({
+      'type': _literal('Action.Execute'),
+      'title': _literal(title),
+      'verb': _literal(verb.asSent),
+    });
+
+final _approvalTemplates = <String, Object?>{
+  'activity': _object({
+    'type': _literal('message'),
+    'attachments': _list(['card'], 1, 1),
+  }),
+  'card': _object({
+    'contentType': _literal('application/vnd.microsoft.card.adaptive'),
+    'content': _object({
+      r'$schema': _literal(
+        'http://adaptivecards.io/schemas/adaptive-card.json',
+      ),
+      'type': _literal('AdaptiveCard'),
+      'version': _literal('1.5'),
+      'body': _inOrder([
+        'what_heading',
+        'what',
+        'change_heading',
+        'change',
+        'why_box',
+      ]),
+      'actions': _inOrder(['approve', 'refuse']),
+    }),
+  }),
+  'what_heading': _approvalHeading(teamsApprovalHeadings.whatItDoes),
+  'what': _richText('what_run'),
+  'what_run': _approvalText(
+    source: 'whatItDoes',
+    table: teamsApprovalWordsTable,
+    maxLength: teamsApprovalMaxLengths.whatItDoes,
+  ),
+  'change_heading': _approvalHeading(teamsApprovalHeadings.change),
+  'change': _richText('change_run'),
+  'change_run': _approvalText(
+    source: 'change',
+    table: teamsApprovalChangeTable,
+    maxLength: teamsApprovalMaxLengths.change,
+    monospace: true,
+  ),
+  'why_box': _object({
+    'type': _literal('Container'),
+    'style': _literal('emphasis'),
+    'items': _inOrder(['why_heading', 'why']),
+  }),
+  'why_heading': _approvalHeading(teamsApprovalHeadings.why),
+  'why': _richText('why_run'),
+  'why_run': _approvalText(
+    source: 'why',
+    table: teamsApprovalWordsTable,
+    maxLength: teamsApprovalMaxLengths.why,
+  ),
+  'approve': _verdictButton('Approve', CardActionVerb.approve),
+  // The relay reads this verb as a HeldOffVerdict, which refuses the action.
+  'refuse': _verdictButton('Refuse', CardActionVerb.notYet),
 };
