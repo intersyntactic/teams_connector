@@ -212,7 +212,7 @@ void main() {
         // Variation selectors: 256 of them, so one can stand for any byte.
         String.fromCharCodes([for (var b = 0; b < 16; b++) 0xFE00 + b]),
         String.fromCharCodes([for (var b = 0; b < 240; b++) 0xE0100 + b]),
-        '\u{E0041}\u200b\u202e\u2066\u180b\u3164\u00a0\u3000\t\r',
+        '\ufffc\u2d7f\u{1107F}\u{E0041}\u200b\u202e\u2066\u180b\u3164\u00a0\u3000\t\r',
       ]) {
         final content = approval(change: 'Hello$hidden');
         final body = drawnBody(content);

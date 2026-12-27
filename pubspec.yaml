@@ -17,7 +17,7 @@ dependency_overrides:
   is_conversation_vocabulary:
     git:
       url: https://github.com/intersyntactic/conversation_vocabulary
-      ref: ad724bc4a4c617b1f1d55938bd1e15ccd7896a32
+      ref: 894e9a57fffb4b6ede845564c394b7361591dcd3
   is_relayed_event_vocabulary:
     git:
       url: https://github.com/intersyntactic/relayed_event_vocabulary
