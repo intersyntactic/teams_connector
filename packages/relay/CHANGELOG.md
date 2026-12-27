@@ -20,6 +20,10 @@ r5: one entry per event, raw bytes kept apart.
 - A translated event's `postEndpoint` is `teamsPostEndpoint`'s
   `PostEndpoint`, and `teamsEventSource` is
   `RelayedEventSource.of(teamsPlatform)`.
+- A verdict on a card (`ShownMessageJudged.to`) names the card by its
+  `ServerAssignedMessageId`: the press's `replyToId`, which is the `id` the
+  Bot Connector gave the post, exactly as the post's grant records it. It
+  was `<conversation>|<id>`. A Close still names its message that way.
 - Tests: every delivery translated twice names the same events
   (`compareEventIdentities`), and every entry it writes reads back as
   Teams'.
@@ -222,6 +226,10 @@ r5: one entry per event, raw bytes kept apart.
 - A translated event's `postEndpoint` is `teamsPostEndpoint`'s
   `PostEndpoint`, and `teamsEventSource` is
   `RelayedEventSource.of(teamsPlatform)`.
+- A verdict on a card (`ShownMessageJudged.to`) names the card by its
+  `ServerAssignedMessageId`: the press's `replyToId`, which is the `id` the
+  Bot Connector gave the post, exactly as the post's grant records it. It
+  was `<conversation>|<id>`. A Close still names its message that way.
 - Tests: every delivery translated twice names the same events
   (`compareEventIdentities`), and every entry it writes reads back as
   Teams'.

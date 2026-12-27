@@ -1,7 +1,7 @@
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show ApprovedVerdict, HeldOffVerdict, VerdictOnShownMessage;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, ConversationKind;
+    show AddressInExternalSystem, ConversationKind, ServerAssignedMessageId;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 
 import 'teams_event.dart';
@@ -143,7 +143,10 @@ Translation? _read(TeamsEvent event) {
     case TeamsCardAction(:final card?, :final actor?):
       final key = EventKey.parse('invoke:${event.id.value}');
       final to = TeamsMessageRef.of(event.conversation, card)?.source;
-      if (key == null || to == null) return null;
+      // The card as posting recorded it: the `id` the Bot Connector gave
+      // the post, which Teams sends back as the press's `replyToId`.
+      final post = ServerAssignedMessageId.parse(card);
+      if (key == null || to == null || post == null) return null;
       ShownMessageJudged judged(VerdictOnShownMessage verdict) =>
           ShownMessageJudged(
             addressInExternalSystem: address,
@@ -152,7 +155,7 @@ Translation? _read(TeamsEvent event) {
             postEndpoint: postEndpoint,
             from: actor,
             key: key,
-            to: to,
+            to: post,
             verdict: verdict,
           );
       return switch (event.verb) {

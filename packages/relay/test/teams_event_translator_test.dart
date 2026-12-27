@@ -5,11 +5,24 @@ import 'package:checked_json/checked_json.dart';
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show ApprovedVerdict, HeldOffVerdict;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
-    show AddressInExternalSystem, ConversationKind, KnownAuthor, UnknownAuthor;
+    show
+        AddressInExternalSystem,
+        ConversationKind,
+        DrawnPost,
+        GrantToPost,
+        KnownAuthor,
+        PostContent,
+        PostText,
+        UnknownAuthor;
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart';
-import 'package:is_teams_posting/is_teams_posting.dart' show teamsPostMessages;
+import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
+import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart' show Ran;
+import 'package:is_teams_posting/is_teams_posting.dart'
+    show drawTeamsPost, teamsPostMessages;
+import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
+    show ResponseStatus, SuccessfulResponse, SuccessfulStatus, TextBody;
 import 'package:is_teams_relay/is_teams_relay.dart';
 import 'package:is_teams_vocabulary/is_teams_vocabulary.dart';
 import 'package:test/test.dart';
@@ -529,8 +542,45 @@ void main() {
       );
       expect(responded.key, EventKey.parse('invoke:f:9001'));
       expect(responded.from, ada);
-      expect(responded.to.value, 'a:1personal|1730881000000');
+      expect(responded.to.value, '1730881000000');
       expect(responded.verdict, isA<ApprovedVerdict>());
+    });
+
+    test('names the card by the id the Bot Connector gave the post, the same '
+        'id the post\'s grant records', () {
+      final trajectory = TrajectoryId.parse(trajectoryHex)!;
+      final shape = TeamsPostShape.linksLive.shape;
+      final to = teamsPostEndpoint(Uri.parse(serviceUrl), 'a:1personal')!;
+      final content = PostContent(text: PostText.parse('Approve this?')!);
+      final grant = GrantToPost.of(
+        shape: shape,
+        to: to,
+        asAccount: Account.parse('cam')!,
+        trajectory: trajectory,
+        content: content,
+        drawn: drawTeamsPost(
+          trajectory: trajectory,
+          post: EntryId.parse('cd' * 32)!,
+          shape: shape,
+          to: to,
+          content: content,
+        ) as DrawnPost, // cast-ok: a short post is drawn
+      )!;
+      final posted = switch (grant.outcomeOf([
+        Ran(
+          SuccessfulResponse(
+            ResponseStatus.parse(201)! as SuccessfulStatus, // cast-ok: a 2xx
+            body: const TextBody('{"id":"1730881000000"}'),
+          ),
+        ),
+      ])) {
+        Ran(:final output) => output.single.id,
+        final other => fail('not posted: $other'),
+      };
+      final [r] = translateEach([
+        {...pressed('approve'), 'replyToId': posted.value},
+      ]);
+      expect((r as ShownMessageJudged).to, posted);
     });
 
     test('of Not yet is ShownMessageJudged for that card: HeldOffVerdict', () {
