@@ -48,7 +48,7 @@ Four things about it are forced by Teams:
   response to within 15 seconds. The relay records every authentic copy
   and responds 200 only to a copy it recorded, inside 12 seconds; the
   projection keeps the activity's id, so the docking station decides each
-  event once, by the reading's key. The serving and recording are
+  event once, by the translated event's key. The serving and recording are
   is_relay's projecting `RelayServer`; the Teams check is
   `TeamsDeliveryCheck`.
 
@@ -58,10 +58,10 @@ permissions, so an organisation's IT has one thing to do: upload the app.
 
 ## What Teams sends, and how it is read
 
-The docking station gives this module's reading every event the relay recorded,
-in the logbook's order, and the reading says what each one is: something
+The docking station gives this module's translator every event the relay recorded,
+in the logbook's order, and the translator says what each one is: something
 said, a conversation joined, or nothing to admit. These are the facts about
-Teams that reading rests on. Each says whether it was **measured** (seen in
+Teams that translation rests on. Each says whether it was **measured** (seen in
 bytes Teams really sent, with where) or is **unmeasured** (from Microsoft's
 documentation or inference only).
 
@@ -78,7 +78,7 @@ documentation or inference only).
   15 Nov in the "AI Forensic Agents" team, Hart's tenant, for a new post and
   a reply.
 - So each thread is a conversation of its own, and an answer sent back to
-  its id lands in the thread. The reading names the channel as the
+  its id lands in the thread. The translator names the channel as the
   conversation the thread sits within.
 - A reply in a channel has `replyToId` null and no `quotedReply` entity:
   the thread is the reply. Measured, 15 Nov. In a chat, a Reply is
@@ -107,14 +107,14 @@ documentation or inference only).
   first channel, the conversation whose id is the team's. The channel the
   installer picked is in `channelData.settings.selectedChannel`; both
   times it was the first channel too, so whether the join follows a
-  different pick is unmeasured. The reading takes the
+  different pick is unmeasured. The translator takes the
   `conversationUpdate` as the join and the `installationUpdate` as nothing,
   so one join is read once. Measured on 15 Nov, for two teams in Hart's
   tenant.
 - The two activities of a join can arrive in either order, under a
   millisecond apart for a team (215 ms in the one-to-one join seen): the
   `conversationUpdate` came first for one team and
-  the `installationUpdate` first for the other. The reading doesn't depend
+  the `installationUpdate` first for the other. The translator doesn't depend
   on the order. Measured in the logbook, 15 Nov; for a one-to-one chat the
   one join seen had the `conversationUpdate` first, so whether that order
   holds there is unmeasured.
