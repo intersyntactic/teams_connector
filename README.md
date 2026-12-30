@@ -26,7 +26,7 @@ Teams ──POST (Bot Framework JWT)──▶ Teams relay ──event, with cont
                                      │  Microsoft's public keys; records    │  feeds the mission
                                      │  a projection, then responds; a card ▼
                                      │  press gets "Got it",         Bot Connector REST
-                                     │  a Close "Closing…"           (posts and edits cards)
+                                     │  a Close "Closing this…"      (posts and edits cards)
 ```
 
 Four things about it are forced by Teams:
@@ -154,6 +154,8 @@ documentation or inference only).
   message whether it is for the agent (it @mentions the bot, or quotes the
   bot's post), so an app given those permissions sends the rest through as
   not for the agent.
+- Teams isn't known to deliver a bot its own posts, and none has been seen.
+  If one came, the translator would read it as not for the agent.
 - To be offered in a team at all, the manifest's bot must list the `team`
   scope. Measured on 15 Nov: without it, Teams showed only About, Share and
   Uninstall, and the admin centre's Add to team was greyed out.

@@ -207,17 +207,21 @@ ConversationKind teamsConversationKind(
 };
 
 /// Whether [message] is for the agent, decided from the message itself,
-/// so no permission the app is given can make it wrong. Everything in a
-/// one-to-one chat is. Elsewhere it is when it @mentions the bot it was
-/// delivered to, or quotes one of that bot's posts, and otherwise it isn't.
+/// so no permission the app is given can make it wrong. One the bot it was
+/// delivered to sent never is, so the agent can't answer itself. Everything
+/// else in a one-to-one chat is. Elsewhere it is when it @mentions that bot,
+/// or quotes one of its posts, and otherwise it isn't.
 /// Where Teams doesn't say what kind of conversation it is, a message with
 /// neither is not known, since it may be a one-to-one chat.
 WhetherForTheAgent teamsForTheAgent(TeamsMessage message) {
+  bool isTheBot(TeamsUserId account) =>
+      BotAppId.ofChannelAccount(account) == message.bot;
+  if (message.from case final from? when isTheBot(from)) {
+    return WhetherForTheAgent.notForTheAgent;
+  }
   if (message.conversationType == TeamsConversationType.personal) {
     return WhetherForTheAgent.everyMessageHereIsForTheAgent;
   }
-  bool isTheBot(TeamsUserId account) =>
-      BotAppId.ofChannelAccount(account) == message.bot;
   if (message.mentions.any(
     (m) => m is TeamsMentionOfAccount && isTheBot(m.id),
   )) {

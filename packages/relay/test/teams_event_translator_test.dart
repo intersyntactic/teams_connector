@@ -197,9 +197,10 @@ void main() {
           },
         };
         WhetherForTheAgent forTheAgent(
-          String? conversationType, [
+          String? conversationType, {
           List<Map<String, Object?>> entities = const [],
-        ]) {
+          String? sentByBot,
+        }) {
           final activity = message(text: '<at>Someone</at> hello');
           activity['conversation'] = {
             'id': 'a:1chat',
@@ -207,6 +208,9 @@ void main() {
             'tenantId': tenant,
           };
           activity['entities'] = entities;
+          if (sentByBot != null) {
+            activity['from'] = {'id': sentByBot, 'name': 'A bot'};
+          }
           final [r] = translateEach([activity]);
           return (r as MessageSaid).forTheAgent;
         }
@@ -224,26 +228,26 @@ void main() {
         for (final type in ['groupChat', 'channel']) {
           test('in a $type, by a mention of the bot it was delivered to', () {
             expect(
-              forTheAgent(type, [mentioning(bot)]),
+              forTheAgent(type, entities: [mentioning(bot)]),
               WhetherForTheAgent.mentionsTheAgent,
             );
             expect(
-              forTheAgent(type, [mentioning(anotherBot)]),
+              forTheAgent(type, entities: [mentioning(anotherBot)]),
               WhetherForTheAgent.notForTheAgent,
             );
             expect(
-              forTheAgent(type, [mentioning('29:1bea')]),
+              forTheAgent(type, entities: [mentioning('29:1bea')]),
               WhetherForTheAgent.notForTheAgent,
             );
           });
 
           test('in a $type, by a quote of that bot\'s post', () {
             expect(
-              forTheAgent(type, [quotingPostBy(bot)]),
+              forTheAgent(type, entities: [quotingPostBy(bot)]),
               WhetherForTheAgent.quotesAPostOfTheAgents,
             );
             expect(
-              forTheAgent(type, [quotingPostBy('29:1bea')]),
+              forTheAgent(type, entities: [quotingPostBy('29:1bea')]),
               WhetherForTheAgent.notForTheAgent,
             );
           });
@@ -253,11 +257,34 @@ void main() {
           });
         }
 
+        test('never when the bot it was delivered to sent it', () {
+          for (final type in ['personal', 'groupChat', 'channel', null]) {
+            for (final entities in [
+              <Map<String, Object?>>[],
+              [mentioning(bot)],
+              [quotingPostBy(bot)],
+            ]) {
+              expect(
+                forTheAgent(type, entities: entities, sentByBot: bot),
+                WhetherForTheAgent.notForTheAgent,
+                reason: '$type, $entities',
+              );
+            }
+          }
+        });
+
+        test('in a one-to-one chat when another bot sent it', () {
+          expect(
+            forTheAgent('personal', sentByBot: anotherBot),
+            WhetherForTheAgent.everyMessageHereIsForTheAgent,
+          );
+        });
+
         test('not known with neither, where Teams names no kind', () {
           expect(forTheAgent(null), WhetherForTheAgent.notKnown);
           expect(forTheAgent('meeting'), WhetherForTheAgent.notKnown);
           expect(
-            forTheAgent(null, [mentioning(bot)]),
+            forTheAgent(null, entities: [mentioning(bot)]),
             WhetherForTheAgent.mentionsTheAgent,
           );
         });
