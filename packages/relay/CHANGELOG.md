@@ -17,9 +17,13 @@ tagged `is_teams_relay-vX.Y.Z`, annotated, on main.
   one-to-one chat; elsewhere `mentionsTheAgent` when it @mentions the bot
   it was delivered to, `quotesAPostOfTheAgents` when it quotes that bot's
   post, and `notForTheAgent` otherwise (`notKnown` where Teams names no
-  kind of conversation). It was `everyMessageHereIsForTheAgent` for every
-  message, true only while the app has no permission to read every
-  message.
+  kind of conversation). A message the bot itself sent is never for the
+  agent, one-to-one chats included. It was
+  `everyMessageHereIsForTheAgent` for every message, true only while the
+  app has no permission to read every message.
+- A "Close trajectory" press is acknowledged "Closing this. Send a new
+  message to start again.", not "Closing…": nothing can be posted once a
+  trajectory is closed, so the answer to the press says what to do next.
 - `tool/app_package.dart` is gone: an app package is made in the Teams
   Developer Portal (see the README), and `json_schema` with it.
 

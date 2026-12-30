@@ -186,7 +186,8 @@ final class TeamsSourceSpec {
     required this.botAppIds,
     required this.tenants,
     this.acknowledgement = 'Got it',
-    this.closeAcknowledgement = 'Closing…',
+    this.closeAcknowledgement =
+        'Closing this. Send a new message to start again.',
     this.callSettingsDialog,
   });
 
@@ -201,8 +202,10 @@ final class TeamsSourceSpec {
   /// What Teams shows after a card press, before the agent edits the card.
   final String acknowledgement;
 
-  /// What Teams shows after a press of "Close trajectory", until the card
-  /// is edited to say whether it closed.
+  /// What Teams shows after a press of "Close trajectory". Nothing can be
+  /// posted on a closed trajectory, so this is all the person is told. It
+  /// doesn't say "closed": the docking station has yet to decide, and a press
+  /// on an old card closes nothing.
   final String closeAcknowledgement;
 
   /// The call settings dialog. With none, opening call settings is

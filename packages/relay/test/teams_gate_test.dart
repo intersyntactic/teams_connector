@@ -223,7 +223,10 @@ void main() {
       final pressed = _event(d) as TeamsCardAction;
       expect(pressed.verb, CardActionVerb.close);
       expect(pressed.trajectory?.hex, 'cd' * 32);
-      expect(_response(d)!.asUncheckedMap()['value'], 'Closing…');
+      expect(
+        _response(d)!.asUncheckedMap()['value'],
+        'Closing this. Send a new message to start again.',
+      );
     });
 
     test('an audience given as a list', () {
