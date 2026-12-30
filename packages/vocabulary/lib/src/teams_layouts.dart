@@ -28,18 +28,19 @@ const teamsMessageByteCap = 28000;
 /// Card 1.5, the version that rendered in every tenant tried.
 enum TeamsLayout {
   /// An agent's post: [teamsOrdinaryPostLayout].
-  ordinaryPost('teams-ordinary-post'),
+  ordinaryPost('teams_ordinary_post'),
 
   /// A card a person approves an action with: [teamsApprovalCardLayout].
-  approvalCard('teams-approval-card'),
+  approvalCard('teams_approval_card'),
 
   /// Our side's word that something was refused: [teamsRefusalNoticeLayout].
-  refusalNotice('teams-refusal-notice');
+  refusalNotice('teams_refusal_notice');
 
   const TeamsLayout(this.wire);
 
-  /// The layout's name, which stays the same as the layout changes, so a
-  /// rules file's layout can be checked against the one named here.
+  /// The name a rules table gives this layout, in the letters, digits and `_`
+  /// it takes. It stays the same as the layout changes, so a table's layout can
+  /// be checked against the one named here.
   final String wire;
 
   /// This layout for conversations whose `serviceUrl` lies under [address].

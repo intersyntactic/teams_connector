@@ -54,12 +54,16 @@ void main() {
     test('has a name of its own', () {
       expect(
         {for (final l in TeamsLayout.values) l.wire},
-        {'teams-ordinary-post', 'teams-approval-card', 'teams-refusal-notice'},
+        {'teams_ordinary_post', 'teams_approval_card', 'teams_refusal_notice'},
       );
     });
 
     for (final layout in TeamsLayout.values) {
       final shape = layout.under(australia);
+
+      test('${layout.wire} is a name a rules table takes', () {
+        expect(layout.wire, matches(RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$')));
+      });
 
       test('${layout.wire} reads back as the flight director reads it', () {
         expect(PostShape.fromJson(JsonValue.parse(shape.toJson())), shape);
