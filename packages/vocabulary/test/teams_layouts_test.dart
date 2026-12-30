@@ -95,6 +95,11 @@ void main() {
     for (final key in [
       ...teamsFieldsNeverAPlace,
       ...teamsFieldsThatHoldThose,
+      'data',
+      'card',
+      'actions',
+      'selectAction',
+      'fallback',
       'channelData',
       'ChannelData',
       'replyToId',
@@ -242,10 +247,30 @@ void main() {
               'verb': 'close',
               'data': {'trajectory': trajectory.hex},
               'mode': 'secondary',
+              'associatedInputs': 'none',
             },
           ],
         ),
       );
+    });
+
+    test("has a Close no input in the body can change or hold up", () {
+      final [message] = shape.messages(
+        to: to,
+        trajectory: trajectory,
+        contents: [
+          body([
+            {'type': 'Input.Text', 'id': 'trajectory', 'value': 'nope'},
+          ]),
+        ],
+      )!;
+      final [close] = message
+          .objects('attachments')
+          .single
+          .object('content')
+          .objects('actions');
+      expect(close.string('associatedInputs'), 'none');
+      expect(close.object('data').string('trajectory'), trajectory.hex);
     });
 
     test('takes nothing but the card body', () {

@@ -15,6 +15,9 @@ r5: one entry per event, raw bytes kept apart.
   naming the sha256 of the projection it read, and nothing for an
   activity with nothing to admit or one it can't read. Opening the call
   settings dialog is nothing to admit, so it is answered without a write.
+- A message a card's button posted as the person who pressed it, which
+  carries a `value`, is refused with a 403 and not recorded: the words are
+  the button's, not the person's.
 - `teams-relay` needs `RAW_DELIVERIES_ROOT`, is_relay's 30-day store of
   each projection; never the activity as it arrived.
 - A translated event's `postEndpoint` is `teamsPostEndpoint`'s

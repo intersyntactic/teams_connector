@@ -1,6 +1,8 @@
 /// The fields of a Teams message no layout may open to a connector.
 library;
 
+import 'teams_layouts.dart' show teamsCardBodyPlace;
+
 /// Every field of a Bot Connector message or of an Adaptive Card that says
 /// where a message goes, who sees it, who is told of it, who it is from or
 /// what kind of message it is, in lower case, since Teams may read a name in
@@ -45,4 +47,20 @@ const teamsFieldsNeverAPlace = {
 /// The fields that hold some of [teamsFieldsNeverAPlace], in lower case: a
 /// layout may have places inside one, but never make a place of one, which
 /// would let a connector write those fields itself.
-const teamsFieldsThatHoldThose = {'attachments', 'content', 'authentication'};
+///
+/// A card's `body` isn't here, though an element in it can hold an action, or
+/// a card of its own, and so all of these. A post's text needs the whole
+/// body, so [teamsCardBodyPlace] is the one place that reaches them, and says
+/// what that lets out.
+const teamsFieldsThatHoldThose = {
+  'attachments',
+  'content',
+  'authentication',
+  'card',
+  'actions',
+  'selectaction',
+  'inlineaction',
+  'fallback',
+  // An action's, which holds `msteams`: what a press sends, and as whom.
+  'data',
+};

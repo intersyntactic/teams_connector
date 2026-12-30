@@ -93,16 +93,8 @@ void main() {
       expect((_event(d) as TeamsMessage).replyTo, '1730881000000');
     });
 
-    test('a message whatever its value holds: only an invoke reads it', () {
-      String projected(Map<String, Object?> a) =>
-          jsonEncode(_event(_gate(a)).projection().asUncheckedMap());
-      for (final value in <Object?>[42, 'text', true, <Object?>[]]) {
-        expect(
-          projected({...message(), 'value': value}),
-          projected(message()),
-          reason: '$value',
-        );
-      }
+    test('a message with a null value, as one with none', () {
+      expect(_event(_gate({...message(), 'value': null})), isA<TeamsMessage>());
     });
 
     test('an edit, with what Teams calls the change', () {
@@ -504,6 +496,27 @@ void main() {
         {...cardAction()}..remove('name'),
       ]) {
         refused(_gate(activity), TeamsRefusal.kindNotRecorded);
+      }
+    });
+
+    test('a message a button sent as the person who pressed it, whatever the '
+        'button carried', () {
+      for (final value in <Object?>[
+        {'pay': 'the invoice'},
+        <String, Object?>{},
+        'yes',
+        42,
+        true,
+        <Object?>[],
+      ]) {
+        refused(
+          _gate({
+            ...message(text: 'Yes, go ahead'),
+            'replyToId': '1730881000000',
+            'value': value,
+          }),
+          TeamsRefusal.messageFromAButton,
+        );
       }
     });
 

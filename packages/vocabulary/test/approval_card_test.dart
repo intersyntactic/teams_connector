@@ -145,6 +145,9 @@ void main() {
         ),
       ],
     );
+    for (final action in listAt(cardOf(writing), 'actions')) {
+      expect(objectOf(action)['associatedInputs'], 'none');
+    }
     final sent = jsonEncode(cardOf(writing));
     for (final secret in [secrets.approve, secrets.refuse]) {
       expect(secret.hex.allMatches(sent), hasLength(1));

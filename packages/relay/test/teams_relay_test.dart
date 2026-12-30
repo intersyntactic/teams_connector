@@ -283,11 +283,7 @@ void main() {
           },
         ],
       },
-      'in fields of its own': {
-        ...message(),
-        'value': card,
-        'summary': jsonEncode(card),
-      },
+      'in a field of its own': {...message(), 'summary': jsonEncode(card)},
       'as the message an action was opened on': {
         ...cardAction(),
         'name': 'composeExtension/fetchTask',
@@ -319,6 +315,19 @@ void main() {
         expect(logged.join('\n'), isNot(contains(cardSecret)));
       });
     }
+  });
+
+  test('refuses a message a button posted as the person who pressed it, '
+      'keeping none of it', () async {
+    final (status, _, _) = await post({
+      ...message(text: 'Yes, go ahead'),
+      'value': {'secret': cardSecret},
+    });
+    expect(status, 403);
+    expect(logbook.recorded, isEmpty);
+    expect(raw.kept, isEmpty);
+    expect(logged.join('\n'), contains('message posted by a button'));
+    expect(logged.join('\n'), isNot(contains(cardSecret)));
   });
 
   for (final (what, data) in <(String, Object?)>[

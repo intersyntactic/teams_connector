@@ -87,6 +87,40 @@ void main() {
       expect(bodies.length, greaterThan(10));
     });
 
+    test('with a wide table of short rows takes little time or memory', () {
+      // Padded to the header, 20 KB of this is millions of cells.
+      final table = [
+        '|${'a|' * 5000}',
+        '|${'-|' * 5000}',
+        for (var i = 0; i < 5000; i++) 'a',
+      ].join('\n');
+      final clock = Stopwatch()..start();
+      final bodies = teamsCardBodies(table, mostBytes: 27000);
+      expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(
+        {for (final body in bodies) ...body.map((e) => e['type'])},
+        {'TextBlock'},
+      );
+    });
+
+    test('of 500 KB of table is drawn in a few seconds', () {
+      for (final columns in [2, 10, 100]) {
+        final row = '|${' x |' * columns}';
+        final table = [
+          row,
+          '|${'-|' * columns}',
+          for (var size = 0; size < 500000; size += row.length) row,
+        ].join('\n');
+        final clock = Stopwatch()..start();
+        expect(teamsCardBodies(table, mostBytes: 27000), isNotEmpty);
+        expect(
+          clock.elapsed,
+          lessThan(const Duration(seconds: 5)),
+          reason: '$columns columns',
+        );
+      }
+    });
+
     test('is split at blank lines, each part under the cap, the footer on the '
         'last only', () {
       final paragraphs = [for (var i = 0; i < 40; i++) 'p$i ${'x' * 400}'];

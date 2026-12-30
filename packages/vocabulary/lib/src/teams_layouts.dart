@@ -55,9 +55,12 @@ enum TeamsLayout {
 /// `body`, a JSON list.
 ///
 /// Nothing checks what goes in it. It can hold an image, whose address a
-/// reader's app fetches, and links and buttons that open a web page. It can't
-/// mention anyone, name a sender or a recipient, or route the message, since
-/// those fields are outside it.
+/// reader's app fetches; links, and buttons that open a web page; a button
+/// that posts words of the connector's as the person who presses it; and a
+/// card that looks like an approval card, though a press on one carries no
+/// secret that counts. It can't name the message's sender or recipient, or
+/// the conversation it goes to, since those fields are outside it. Whether
+/// Teams takes a mention from a card nested in it isn't known.
 final teamsCardBodyPlace = PlaceName.parse('body')!;
 
 /// An agent's post: up to [teamsPostMaxMessages] messages, everything in each
@@ -79,6 +82,7 @@ OrdinaryPostShape teamsOrdinaryPostLayout(TeamsBotConnectorAddress address) =>
               'data': _object({'trajectory': const TrajectoryPart()}),
               // The card's overflow menu, not a button.
               'mode': _fixed('secondary'),
+              ..._sendsItsDataAlone(),
             }),
           ]),
         ),
@@ -269,7 +273,14 @@ ObjectPart<InACard> _verdictButton(
   'title': _fixed(title),
   'verb': _fixed(verb.asSent),
   'data': _object({teamsCardSecretField: CardSecretPart(button)}),
+  ..._sendsItsDataAlone(),
 });
+
+/// What keeps an input elsewhere in the card from changing what a press
+/// sends, or from holding it up until it is filled in.
+Map<String, FixedPart<K>> _sendsItsDataAlone<K extends MessageKind>() => {
+  'associatedInputs': _fixed('none'),
+};
 
 final _shownAsWritten = EscapeTableName.parse('shownAsWritten')!;
 

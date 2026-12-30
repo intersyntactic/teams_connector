@@ -100,6 +100,12 @@ enum TeamsRefusal {
   /// Refused, not acknowledged, so nobody believes it counted.
   verdictWithoutSecret(RefusalStatus.badRequest, 'card press without a secret'),
 
+  /// A message a card's button posted as the person who pressed it, which
+  /// Teams tells apart only by the `value` it carries. The words are the
+  /// button's, so recording it would put them in that person's mouth. No card
+  /// of ours has such a button.
+  messageFromAButton(RefusalStatus.forbidden, 'message posted by a button'),
+
   /// Authentic, but not one of [TeamsEvent]'s cases, so there is nothing
   /// the relay may record of it.
   kindNotRecorded(RefusalStatus.forbidden, 'activity kind is not recorded');
@@ -521,8 +527,7 @@ TeamsGateDecision? _project(
   final channelEventType = channelData?.stringOrNull('eventType');
   final channel = channelData?.objectOrNull('channel')?.stringOrNull('id');
   final team = channelData?.objectOrNull('team')?.stringOrNull('id');
-  // Read only by the invokes, whose value is an object; any other
-  // activity may carry a value of any type, and it is never read.
+  // Read only by the invokes, whose value is an object.
   JsonObject? value() => a.objectOrNull('value');
   List<TeamsUserId> members(List<JsonObject>? accounts) => [
     for (final m in accounts ?? const <JsonObject>[])
@@ -668,6 +673,9 @@ TeamsGateDecision? _project(
   final name = a.stringOrNull('name');
   // wire-ok: the activity type and invoke name, read here into TeamsEvent.
   return switch ((type, name)) {
+    ('message', _) when a.raw('value') != null => const TeamsActivityRefused(
+      TeamsRefusal.messageFromAButton,
+    ),
     ('message', _) => message(),
     ('messageUpdate', _) => messageUpdate(),
     ('messageDelete', _) => TeamsActivityTaken(

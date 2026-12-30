@@ -278,8 +278,9 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
       endProse();
       final header = (cells: _cells(line), line: line);
       final delimiterLine = lines[i + 1];
-      final rows = <TableRowAsWritten>[];
+      final written = <TableRowAsWritten>[];
       var dropsACell = false;
+      var size = line.length + delimiterLine.length;
       i += 2;
       // As GitHub's markdown reads it: a table runs to a blank line or the
       // start of another block, a row with no pipe included.
@@ -288,13 +289,32 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
           !_startsBlock(lines[i])) {
         final cells = _cells(lines[i]);
         dropsACell |= cells.length > header.cells.length;
-        rows.add((cells: _fitRow(cells, header.cells.length), line: lines[i]));
+        written.add((cells: cells, line: lines[i]));
+        size += lines[i].length;
         i++;
       }
-      final table = TableBlock(header, delimiterLine, rows);
       // Drawn as it was written where a row has more cells than the header,
-      // since a card would lose the rest.
-      blocks.add(dropsACell ? ProseBlock(table.source) : table);
+      // since a card would lose the rest, or where most cells would be empty
+      // ones added to short rows, which can take a thousand times the memory
+      // the text does.
+      final cellCount = header.cells.length * (written.length + 1);
+      blocks.add(
+        dropsACell || cellCount > size
+            ? ProseBlock(
+                [
+                  line,
+                  delimiterLine,
+                  for (final row in written) row.line,
+                ].join('\n'),
+              )
+            : TableBlock(header, delimiterLine, [
+                for (final row in written)
+                  (
+                    cells: _fitRow(row.cells, header.cells.length),
+                    line: row.line,
+                  ),
+              ]),
+      );
       continue;
     }
     if (_quote.hasMatch(line)) {
