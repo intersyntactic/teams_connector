@@ -10,7 +10,13 @@ import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
         ApprovalCardSecret,
         ConversationKind,
         DrawnPost,
-        GrantToPost,
+        ApprovalCardContent,
+        ApprovalCardSecrets,
+        CardField,
+        CardLabel,
+        CardWritten,
+        MessageContents,
+        OrdinaryPostGrant,
         PostSentAsWebRequests,
         KnownAuthor,
         PostContent,
@@ -21,8 +27,7 @@ import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart';
 import 'package:is_node_vocabulary/is_node_vocabulary.dart';
 import 'package:is_account_vocabulary/is_account_vocabulary.dart' show Account;
 import 'package:is_outcome_vocabulary/is_outcome_vocabulary.dart' show Ran;
-import 'package:is_teams_posting/is_teams_posting.dart'
-    show drawTeamsPost, teamsPostMessages;
+import 'package:is_teams_posting/is_teams_posting.dart' show drawTeamsPost;
 import 'package:is_web_request_vocabulary/is_web_request_vocabulary.dart'
     show ResponseStatus, SuccessfulResponse, SuccessfulStatus, TextBody;
 import 'package:is_teams_relay/is_teams_relay.dart';
@@ -555,21 +560,21 @@ void main() {
     test('names the card by the id the Bot Connector gave the post, the same '
         'id the post\'s grant records', () {
       final trajectory = TrajectoryId.parse(trajectoryHex)!;
-      final shape = TeamsPostShape.linksLive.shape;
+      final shape = teamsOrdinaryPostLayout(
+        TeamsBotConnectorAddress.everywhere,
+      );
       final to = teamsPostEndpoint(Uri.parse(serviceUrl), 'a:1personal')!;
-      final content = PostContent(text: PostText.parse('Approve this?')!);
-      final grant = GrantToPost.of(
+      final grant = OrdinaryPostGrant.of(
         shape: shape,
         to: to,
         asAccount: Account.parse('cam')!,
         trajectory: trajectory,
-        content: content,
         drawn: drawTeamsPost(
           trajectory: trajectory,
-          post: EntryId.parse('cd' * 32)!,
+          drawingRequest: EntryId.parse('cd' * 32)!,
           shape: shape,
           to: to,
-          content: content,
+          content: PostContent(text: PostText.parse('Approve this?')!),
         ) as DrawnPost, // cast-ok: a short post is drawn
       )!;
       final sending =
@@ -592,6 +597,47 @@ void main() {
       expect((r as ShownMessageJudged).to, posted);
     });
 
+    test('of each button on an approval card our side wrote is that verdict, '
+        'with the sha256 of that button\'s own secret', () {
+      final secrets = ApprovalCardSecrets.of(
+        approve: ApprovalCardSecret.parse('0a' * 32)!,
+        refuse: ApprovalCardSecret.parse('0b' * 32)!,
+      )!;
+      final fields = [CardField.of(CardLabel.parse('Path')!, '/backup/a')!];
+      final written =
+          teamsApprovalCardLayout(TeamsBotConnectorAddress.everywhere).write(
+            to: teamsPostEndpoint(Uri.parse(serviceUrl), 'a:1personal')!,
+            trajectory: TrajectoryId.parse(trajectoryHex)!,
+            content: ApprovalCardContent.showing(
+              why: PostText.parse('to keep a copy')!,
+              whatItDoes: fields,
+              change: fields,
+            )!,
+            secrets: secrets,
+          ) as CardWritten; // cast-ok: a short card is written
+      final buttons = written.message
+          .objects('attachments')
+          .single
+          .object('content')
+          .objects('actions');
+      final verdicts = [
+        for (final event in translateEach([
+          for (final button in buttons)
+            {
+              ...pressed(button.string('verb')),
+              'value': {'action': button.asUncheckedMap()},
+            },
+        ]))
+          event as ShownMessageJudged, // cast-ok: a verdict's press
+      ];
+      expect(verdicts.first.verdict, isA<ApprovedVerdict>());
+      expect(verdicts.last.verdict, isA<HeldOffVerdict>());
+      expect(
+        [for (final v in verdicts) v.approvalCardSecretSha256],
+        [secrets.approve.sha256, secrets.refuse.sha256],
+      );
+    });
+
     test('of Not yet is ShownMessageJudged for that card: HeldOffVerdict', () {
       final [r] = translateEach([pressed('notyet')]);
       expect((r as ShownMessageJudged).verdict, isA<HeldOffVerdict>());
@@ -612,10 +658,20 @@ void main() {
       expect(asked.trajectory, TrajectoryId.parse(trajectoryHex));
     });
 
-    test('of the Close on a post teamsPostMessages drew names the '
+    test('of the Close on a post our side wrote names the '
         'trajectory it was built with', () {
       final trajectory = TrajectoryId.parse(trajectoryHex)!;
-      final reply = teamsPostMessages('hi', trajectory: trajectory)!.last;
+      final reply = teamsOrdinaryPostLayout(TeamsBotConnectorAddress.everywhere)
+          .messages(
+            to: teamsPostEndpoint(Uri.parse(serviceUrl), 'a:1personal')!,
+            trajectory: trajectory,
+            contents: [
+              MessageContents({
+                teamsCardBodyPlace: JsonValue.parse(const <Object?>[]),
+              }),
+            ],
+          )!
+          .single;
       final card = JsonObject.decode(jsonEncode(reply))
           .objects('attachments')
           .single

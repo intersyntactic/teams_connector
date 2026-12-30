@@ -1,0 +1,48 @@
+/// The fields of a Teams message no layout may open to a connector.
+library;
+
+/// Every field of a Bot Connector message or of an Adaptive Card that says
+/// where a message goes, who sees it, who is told of it, who it is from or
+/// what kind of message it is, in lower case, since Teams may read a name in
+/// any. A layout fixes each of these, has the conversation pin it, or leaves
+/// it out: nothing else stops a connector's contents from routing a message.
+const teamsFieldsNeverAPlace = {
+  // Where it goes.
+  'conversation',
+  'serviceurl',
+  'channelid',
+  'replytoid',
+  'relatesto',
+  'id',
+  // Who sees it, or is told of it. `channelData` also says who it is from
+  // (`onBehalfOf`), and `msteams` holds a card's mentions. `refresh` shows
+  // the people it names another card.
+  'recipient',
+  'entities',
+  'channeldata',
+  'msteams',
+  'refresh',
+  'userids',
+  'suggestedactions',
+  'summary',
+  'importance',
+  'deliverymode',
+  'expiration',
+  // Who it is from.
+  'from',
+  'onbehalfof',
+  // What kind of message it is.
+  'type',
+  'name',
+  'value',
+  'action',
+  'contenttype',
+  'contenturl',
+  r'$schema',
+  'version',
+};
+
+/// The fields that hold some of [teamsFieldsNeverAPlace], in lower case: a
+/// layout may have places inside one, but never make a place of one, which
+/// would let a connector write those fields itself.
+const teamsFieldsThatHoldThose = {'attachments', 'content', 'authentication'};

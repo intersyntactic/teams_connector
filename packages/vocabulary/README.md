@@ -7,10 +7,13 @@ must agree on:
 - Teams' ids: `TeamsMessageRef`, `TeamsUserId`, `EntraObjectId`, `BotAppId`.
 - Where a post to a Teams conversation goes: `teamsPostEndpoint`, a
   `PostEndpoint` pinning the activity's `serviceUrl` and conversation.
-- `TeamsPostShape`: how a post to Teams looks, as data an agency signs off
-  and the flight director checks every drawn body against, with
-  `teamsPostReadingRule` for the Bot Connector's answer. Its `serviceUrl`
-  must lie under `https://smba.trafficmanager.net/`.
+- `TeamsLayout`: how each kind of message to Teams looks, as data an agency
+  signs off, each under a name that stays the same: an ordinary post, an
+  approval card and a refusal notice. `under` takes the
+  `TeamsBotConnectorAddress` the agency allows, on
+  `https://smba.trafficmanager.net/`.
+- `teamsFieldsNeverAPlace`: the fields of a Teams message no layout may let a
+  connector fill, since they say where it goes, who sees it or who it is from.
 - `TeamsCodeLanguage`: the languages a card's CodeBlock highlights.
 - `CardActionVerb`: the verbs a card sends, which posting writes and the
   relay reads back from a press.

@@ -1,8 +1,8 @@
 name: is_teams_posting
 description: >-
-  Teams posting: the drawing of a granted post as Teams messages and
-  cards, checked by the flight director against Teams' post shape, or
-  refused when it doesn't fit. It sends nothing itself.
+  Teams posting: what goes in each card of an agent's post, laid out for
+  Teams, or a refusal when it doesn't fit. It writes no message and sends
+  nothing itself.
 version: 0.3.0
 repository: https://github.com/intersyntactic/teams_connector
 resolution: workspace
@@ -18,7 +18,7 @@ dependencies:
   is_teams_vocabulary: ^0.3.0
 
 dev_dependencies:
-  is_account_vocabulary: ^0.2.0
+  is_account_vocabulary: ^0.3.0
   is_web_request_vocabulary: ^0.15.0
   lints: ^6.1.0
   test: ^1.34.0

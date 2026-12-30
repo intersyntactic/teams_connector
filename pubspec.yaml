@@ -17,7 +17,7 @@ dependency_overrides:
   is_conversation_vocabulary:
     git:
       url: https://github.com/intersyntactic/conversation_vocabulary
-      ref: a1ef8979a68d95e5ebe0ca85a854d98ae4bc2622
+      ref: 20fb67d80870a253871c5ced6c1b6963dbac8149
   is_relayed_event_vocabulary:
     git:
       url: https://github.com/intersyntactic/relayed_event_vocabulary
@@ -29,21 +29,21 @@ dependency_overrides:
   is_relay:
     git:
       url: https://github.com/intersyntactic/relay
-      ref: 599731845932fcce993c46aabd8866051cd8621e
+      ref: d3ae37fec9eadbb3e478a34a1941825f07630f78
   is_logbook_vocabulary:
     git:
       url: https://github.com/intersyntactic/logbook
-      ref: 5408727041b4b9a5e6e89f51523b187ca5e2db48
+      ref: 738e0b3b61cf551be2ac86aa96519781c8d951a4
       path: packages/vocabulary
   is_logbook_client:
     git:
       url: https://github.com/intersyntactic/logbook
-      ref: 5408727041b4b9a5e6e89f51523b187ca5e2db48
+      ref: 738e0b3b61cf551be2ac86aa96519781c8d951a4
       path: packages/client
   is_append_only_record:
     git:
       url: https://github.com/intersyntactic/logbook
-      ref: 5408727041b4b9a5e6e89f51523b187ca5e2db48
+      ref: 738e0b3b61cf551be2ac86aa96519781c8d951a4
       path: packages/append_only_record
   is_outcome_vocabulary:
     git:
@@ -52,8 +52,12 @@ dependency_overrides:
   is_web_request_vocabulary:
     git:
       url: https://github.com/intersyntactic/web_request_vocabulary
-      ref: 7bc5b3f0d671f054c30616e818ca04ebcf83d338
+      ref: b7a6b73ce229a7365d24bedfc968180cd7258157
   is_model_vocabulary:
     git:
       url: https://github.com/intersyntactic/model_vocabulary
       ref: 78e12dfc34639cfe21451763da221cf546166a31
+  is_account_vocabulary:
+    git:
+      url: https://github.com/intersyntactic/account_vocabulary
+      ref: 514a5a9876c3a947a39356f54ba69315215de676

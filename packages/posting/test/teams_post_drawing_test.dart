@@ -1,46 +1,15 @@
 import 'dart:convert';
 
 import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
-import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:is_teams_posting/is_teams_posting.dart';
-import 'package:is_teams_vocabulary/is_teams_vocabulary.dart';
 import 'package:test/test.dart';
 
-final trajectory = TrajectoryId.parse('a1' * 32)!;
-
-/// The TextBlocks of [activity]'s card, in order.
-List<Map<String, Object?>> _blocks(Map<String, Object?> activity) {
-  final attachment =
-      (activity['attachments']! as List<Object?>).single!
-          as Map<String, Object?>; // cast-ok: built by this package.
-  final card =
-      attachment['content']! as Map<String, Object?>; // cast-ok: as above.
-  return [
-    for (final b in card['body']! as List<Object?>) // cast-ok: as above.
-      b! as Map<String, Object?>, // cast-ok: as above.
-  ];
-}
-
-/// The actions on [activity]'s card, in order; none when it has none.
-List<Map<String, Object?>> _actions(Map<String, Object?> activity) {
-  final attachment =
-      (activity['attachments']! as List<Object?>).single!
-          as Map<String, Object?>; // cast-ok: built by this package.
-  final card =
-      attachment['content']! as Map<String, Object?>; // cast-ok: as above.
-  return [
-    for (final a
-        in (card['actions'] as List<Object?>?) ?? []) // cast-ok: as above.
-      a! as Map<String, Object?>, // cast-ok: as above.
-  ];
-}
-
-List<String> _texts(Map<String, Object?> activity) => [
-  for (final b in _blocks(activity)) '${b['text']}',
+List<String> _texts(List<Map<String, Object?>> body) => [
+  for (final element in body) '${element['text']}',
 ];
 
-int _bytes(Map<String, Object?> activity) =>
-    utf8.encode(jsonEncode(activity)).length;
+int _bytes(List<Map<String, Object?>> body) =>
+    utf8.encode(jsonEncode(body)).length;
 
 void main() {
   const usage = ModelUsage(
@@ -51,40 +20,19 @@ void main() {
     contextWindow: 200000,
   );
 
-  group('the card', () {
-    test('a finished reply: its text, then the footer, and Close trajectory '
-        'in its menu', () {
-      final [activity] = teamsPostMessages(
+  group('the body', () {
+    test('is the text, then the footer', () {
+      final [body] = teamsCardBodies(
         'hi',
-        trajectory: trajectory,
         footer: contextFooter(usage),
-      )!;
-      expect(activity['type'], 'message');
-      expect(_texts(activity), ['hi', 'context 152k of 200k (76%)']);
-      expect(_blocks(activity).last['isSubtle'], isTrue);
-      expect(_actions(activity), [
-        {
-          'type': 'Action.Execute',
-          'title': 'Close trajectory',
-          'verb': 'close',
-          'data': {'trajectory': 'a1' * 32},
-          'mode': 'secondary',
-        },
-      ]);
-    });
-
-    test('is pressed closed with the verb the translator reads as a close', () {
-      final [activity] = teamsPostMessages('hi', trajectory: trajectory)!;
-      expect(
-        CardActionVerb.parse('${_actions(activity).single['verb']}'),
-        CardActionVerb.close,
+        mostBytes: 4000,
       );
+      expect(_texts(body), ['hi', 'context 152k of 200k (76%)']);
+      expect(body.last['isSubtle'], isTrue);
     });
 
-    test('no usage, no footer, but still closable', () {
-      final [activity] = teamsPostMessages('hi', trajectory: trajectory)!;
-      expect(_texts(activity), ['hi']);
-      expect(_actions(activity), hasLength(1));
+    test('has no footer without one', () {
+      expect(_texts(teamsCardBodies('hi', mostBytes: 4000).single), ['hi']);
     });
   });
 
@@ -132,76 +80,32 @@ void main() {
   });
 
   group('a long reply', () {
-    test('of 64 KB of one-character lines is drawn in linear time', () {
+    test('of 512 KB of one-character lines is drawn in a few seconds', () {
       final clock = Stopwatch()..start();
-      final messages = teamsPostMessages(
-        'a\n' * (32 << 10),
-        trajectory: trajectory,
-      );
-      expect(clock.elapsed, lessThan(const Duration(seconds: 3)));
-      expect(messages, isNotEmpty);
+      final bodies = teamsCardBodies('a\n' * (256 << 10), mostBytes: 27000);
+      expect(clock.elapsed, lessThan(const Duration(seconds: 10)));
+      expect(bodies.length, greaterThan(10));
     });
 
-    test('past the most messages is refused after drawing only those, so a '
-        'character no message could hold, further on, is never reached', () {
-      // Room for a card holding "a" and no more: a NUL, escaped as six
-      // bytes, can't fit in any message.
-      final byteCap = utf8
-          .encode(
-            jsonEncode(teamsPostMessages('a', trajectory: trajectory)!.single),
-          )
-          .length;
-      expect(
-        teamsPostMessages(
-          'a\n\na\n\na\n\n\u0000',
-          trajectory: trajectory,
-          byteCap: byteCap,
-          maxMessages: 2,
-        ),
-        isNull,
-      );
-      expect(
-        teamsPostMessages(
-          'a\n\na\n\n\u0000',
-          trajectory: trajectory,
-          byteCap: byteCap,
-          maxMessages: 3,
-        ),
-        isNull,
-      );
-      expect(
-        teamsPostMessages(
-          'a\n\na',
-          trajectory: trajectory,
-          byteCap: byteCap,
-          maxMessages: 2,
-        ),
-        hasLength(2),
-      );
-    });
-
-    test('is split at blank lines, each part under the cap, the footer, '
-        'menu on the last only', () {
+    test('is split at blank lines, each part under the cap, the footer on the '
+        'last only', () {
       final paragraphs = [for (var i = 0; i < 40; i++) 'p$i ${'x' * 400}'];
       final text = paragraphs.join('\n\n');
-      final parts = teamsPostMessages(
+      final bodies = teamsCardBodies(
         text,
-        trajectory: trajectory,
         footer: contextFooter(usage),
-        byteCap: 4000,
-      )!;
-      expect(parts.length, greaterThan(1));
-      for (final p in parts) {
-        expect(_bytes(p), lessThanOrEqualTo(4000));
+        mostBytes: 4000,
+      );
+      expect(bodies.length, greaterThan(1));
+      for (final body in bodies) {
+        expect(_bytes(body), lessThanOrEqualTo(4000));
       }
-      for (final p in parts.take(parts.length - 1)) {
-        expect(_texts(p), hasLength(1));
-        expect(_actions(p), isEmpty);
+      for (final body in bodies.take(bodies.length - 1)) {
+        expect(_texts(body), hasLength(1));
       }
-      expect(_actions(parts.last), hasLength(1));
-      expect(_texts(parts.last).skip(1), ['context 152k of 200k (76%)']);
+      expect(_texts(bodies.last).skip(1), ['context 152k of 200k (76%)']);
       // Joined back at the blank lines it was cut at, it is the reply.
-      expect([for (final p in parts) _texts(p).first].join('\n\n'), text);
+      expect([for (final b in bodies) _texts(b).first].join('\n\n'), text);
     });
 
     test('a paragraph too long alone is cut at its line breaks', () {
@@ -232,7 +136,7 @@ void main() {
 
     test('a reply that fits is one part, even an empty one', () {
       expect(splitToFit('', (_) => true), ['']);
-      expect(teamsPostMessages('', trajectory: trajectory), hasLength(1));
+      expect(teamsCardBodies('', mostBytes: 4000), hasLength(1));
     });
   });
 }

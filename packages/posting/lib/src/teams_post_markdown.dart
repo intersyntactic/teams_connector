@@ -129,12 +129,7 @@ final class FencedCodeBlock extends PostMarkdownBlock {
 /// keeps the line it was written as. A client without tables draws
 /// [source], those lines as the model wrote them.
 final class TableBlock extends PostMarkdownBlock {
-  const TableBlock(
-    this.header,
-    this.delimiterLine,
-    this.rows, {
-    this.continued = false,
-  });
+  const TableBlock(this.header, this.delimiterLine, this.rows);
 
   final TableRowAsWritten header;
 
@@ -143,17 +138,9 @@ final class TableBlock extends PostMarkdownBlock {
 
   final List<TableRowAsWritten> rows;
 
-  /// Whether this piece goes on from an earlier piece of the same table,
-  /// so its rows don't follow the header in the post.
-  final bool continued;
-
-  /// The lines this piece was written as, in one run of the post: the
-  /// header, the delimiter and the rows, or the rows alone when it is
-  /// [continued].
-  String get source => [
-    if (!continued) ...[header.line, delimiterLine],
-    for (final row in rows) row.line,
-  ].join('\n');
+  /// The table as the model wrote it, line for line.
+  String get source =>
+      [header.line, delimiterLine, for (final row in rows) row.line].join('\n');
 
   @override
   Map<String, Object?> get cardElement => {
@@ -187,10 +174,8 @@ final class TableBlock extends PostMarkdownBlock {
   Iterable<PostMarkdownBlock> splitToFit(
     bool Function(PostMarkdownBlock piece) fits,
   ) sync* {
-    TableBlock of(List<TableRowAsWritten> rows, {bool continued = false}) =>
-        TableBlock(header, delimiterLine, rows, continued: continued);
-    // A continued piece weighs less than a first one, its fallback holding
-    // no header, so a row that fits as a first piece fits anywhere.
+    TableBlock of(List<TableRowAsWritten> rows) =>
+        TableBlock(header, delimiterLine, rows);
     if (!fits(of(const [])) || rows.any((row) => !fits(of([row])))) {
       yield* ProseBlock(source).splitToFit(fits);
       return;
@@ -206,7 +191,7 @@ final class TableBlock extends PostMarkdownBlock {
         from,
         (end) => end <= rows.length && fits(of(rows.sublist(from, end))),
       );
-      yield of(rows.sublist(from, end), continued: from > 0);
+      yield of(rows.sublist(from, end));
       start = end;
     }
   }
@@ -215,58 +200,35 @@ final class TableBlock extends PostMarkdownBlock {
 /// A table row: its [cells], and the [line] it was written as.
 typedef TableRowAsWritten = ({List<String> cells, String line});
 
-/// A `>` block quote, each of its [lines] as TextBlock markdown, in order,
-/// in a shaded container: one TextBlock a line, since the `>` that starts
-/// each line is left out of the text it holds. Never empty.
+/// A `>` block quote, its [text] as TextBlock markdown in a shaded
+/// container.
 final class QuoteBlock extends PostMarkdownBlock {
-  const QuoteBlock(this.lines);
+  const QuoteBlock(this.text);
 
-  final List<String> lines;
+  final String text;
 
   @override
   Map<String, Object?> get cardElement => {
     'type': 'Container',
     'style': 'emphasis',
-    'items': [for (final line in lines) _textBlock(line)],
+    'items': [_textBlock(text)],
   };
 
-  /// Cut between lines; a line too long for a message alone is cut as
-  /// text, into quotes of one line each.
   @override
   Iterable<PostMarkdownBlock> splitToFit(
     bool Function(PostMarkdownBlock piece) fits,
-  ) sync* {
-    var start = 0;
-    while (start < lines.length) {
-      final from = start;
-      if (!fits(QuoteBlock([lines[from]]))) {
-        yield* splitTextToFitLazily(
-          lines[from],
-          (s) => fits(QuoteBlock([s])),
-        ).map((part) => QuoteBlock([part]));
-        start++;
-        continue;
-      }
-      final end = endOfLongestRunThatFits(
-        from,
-        (end) =>
-            end <= lines.length && fits(QuoteBlock(lines.sublist(from, end))),
-      );
-      yield QuoteBlock(lines.sublist(from, end));
-      start = end;
-    }
-  }
+  ) => splitTextToFitLazily(
+    text,
+    (s) => fits(QuoteBlock(s)),
+  ).map(QuoteBlock.new);
 }
 
 /// [text] read as blocks, in order, a `\r\n` read as `\n`. Fenced code,
 /// `#` headings, tables with a delimiter row and `>` quotes are blocks of
 /// their own; every run of
 /// other lines is prose, kept as written less its blank first and last
-/// lines. Text with nothing in it but blank lines is one prose block of
-/// it, its line ends read as `\n`.
-///
-/// Every text a block's card element holds is a run of [text] with its
-/// line ends read as `\n`, the form a post's grant checks it against.
+/// lines. Text with nothing in it but blank lines is one prose block of it
+/// as it is.
 List<PostMarkdownBlock> postMarkdownBlocks(String text) {
   final lines = text
       .replaceAll('\r\n', '\n')
@@ -285,6 +247,7 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
     final line = lines[i];
     if (_fenceOpening.firstMatch(line) case final open?) {
       endProse();
+      final indent = open.group(1)!.length;
       final fence = open.group(2)!;
       final closing = RegExp(
         '^ {0,3}${RegExp.escape(fence[0])}{${fence.length},}[ \\t]*\$',
@@ -292,7 +255,7 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
       final code = <String>[];
       i++;
       while (i < lines.length && !closing.hasMatch(lines[i])) {
-        code.add(lines[i]);
+        code.add(_unindent(lines[i], indent));
         i++;
       }
       i++; // Past the closing fence, or the end when the fence never closed.
@@ -329,14 +292,9 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
         i++;
       }
       final table = TableBlock(header, delimiterLine, rows);
-      // Drawn as it was written where a card would show other text than the
-      // model's: a cell holds a `|` only where it wrote `\|`, and a row
-      // with more cells than the header would lose the rest.
-      final escapesAPipe = [
-        header,
-        ...rows,
-      ].any((row) => row.cells.any((cell) => cell.contains('|')));
-      blocks.add(escapesAPipe || dropsACell ? ProseBlock(table.source) : table);
+      // Drawn as it was written where a row has more cells than the header,
+      // since a card would lose the rest.
+      blocks.add(dropsACell ? ProseBlock(table.source) : table);
       continue;
     }
     if (_quote.hasMatch(line)) {
@@ -347,14 +305,14 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
         i++;
       }
       final kept = _trimBlankLines(quoted);
-      if (kept.isNotEmpty) blocks.add(QuoteBlock(kept));
+      if (kept.isNotEmpty) blocks.add(QuoteBlock(kept.join('\n')));
       continue;
     }
     prose.add(line);
     i++;
   }
   endProse();
-  return blocks.isEmpty ? [ProseBlock(lines.join('\n'))] : blocks;
+  return blocks.isEmpty ? [ProseBlock(text)] : blocks;
 }
 
 final _fenceOpening = RegExp(r'^( {0,3})(`{3,}(?=[^`]*$)|~{3,})(.*)$');
@@ -451,6 +409,10 @@ String _withoutClosingHashes(String title) {
 List<String> _fitRow(List<String> row, int width) => [
   for (var c = 0; c < width; c++) c < row.length ? row[c] : '',
 ];
+
+/// [line] less up to [indent] leading spaces.
+String _unindent(String line, int indent) =>
+    line.replaceFirst(RegExp('^ {0,$indent}'), '');
 
 /// [lines] less the blank ones at the start and the end.
 List<String> _trimBlankLines(List<String> lines) {
