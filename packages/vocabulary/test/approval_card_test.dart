@@ -512,17 +512,18 @@ void main() {
     });
 
     group('is a change to the very message the card was posted as:', () {
-      ApprovalCardGrant card() => switch (ApprovalCardGrant.of(
-        shape: layout,
-        to: to,
-        asAccount: Account.parse('cam')!,
-        trajectory: trajectory,
-        content: saying(),
-        cardSecrets: secrets,
-      )) {
-        CardGranted(:final grant) => grant,
-        CardNotGranted(:final why) => fail('$why'),
-      };
+      ApprovalCardGrant card([ApprovalCardContent? content]) =>
+          switch (ApprovalCardGrant.of(
+            shape: layout,
+            to: to,
+            asAccount: Account.parse('cam')!,
+            trajectory: trajectory,
+            content: content ?? saying(),
+            cardSecrets: secrets,
+          )) {
+            CardGranted(:final grant) => grant,
+            CardNotGranted(:final why) => fail('$why'),
+          };
 
       PostSentAsWebRequests sending() => switch (AnsweredCardGrant.of(
         shape: answeredLayout,
@@ -534,6 +535,32 @@ void main() {
           grant.sending as PostSentAsWebRequests, // cast-ok: Teams posts so
         AnsweredCardNotGranted(:final why) => fail('$why'),
       };
+
+      test('a full card, the longest message id and the longest name a rules '
+          'file takes fit together', () {
+        final longestId = ServerAssignedMessageId.parse('1' * 256)!;
+        for (final name in ['N${'-' * 62}k', 'N${' -' * 31}k', '语' * 64]) {
+          expect(name, hasLength(64));
+          for (final character in ['x', '语', '-']) {
+            final full = saying(
+              change: {'Value': character * longest(character)},
+            );
+            for (final result in [
+              CardApproved(named(name)),
+              CardRefused(named(name)),
+              const CardTimedOut(),
+            ]) {
+              final granting = AnsweredCardGrant.of(
+                shape: answeredLayout,
+                card: card(full),
+                posted: PostedMessage.answering(to, longestId),
+                result: result,
+              );
+              expect(granting, isA<AnsweredCardGranted>(), reason: name);
+            }
+          }
+        }
+      });
 
       test('one PUT that names it', () {
         final request = sending().requests.single.proposed;
