@@ -16,6 +16,9 @@ const teamsFieldsNeverAPlace = {
   'replytoid',
   'relatesto',
   'id',
+  // Which message a change replaces. Teams takes it in the address, or as the
+  // body's own `id`.
+  'activityid',
   // Who sees it, or is told of it. `channelData` also says who it is from
   // (`onBehalfOf`), and `msteams` holds a card's mentions. `refresh` shows
   // the people it names another card.

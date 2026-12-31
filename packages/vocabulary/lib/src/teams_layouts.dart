@@ -33,6 +33,9 @@ enum TeamsLayout {
   /// A card a person approves an action with: [teamsApprovalCardLayout].
   approvalCard('teams_approval_card'),
 
+  /// What replaces that card once it is answered: [teamsAnsweredCardLayout].
+  answeredCard('teams_answered_card'),
+
   /// Our side's word that something was refused: [teamsRefusalNoticeLayout].
   refusalNotice('teams_refusal_notice');
 
@@ -47,6 +50,7 @@ enum TeamsLayout {
   PostShape under(TeamsBotConnectorAddress address) => switch (this) {
     ordinaryPost => teamsOrdinaryPostLayout(address),
     approvalCard => teamsApprovalCardLayout(address),
+    answeredCard => teamsAnsweredCardLayout(address),
     refusalNotice => teamsRefusalNoticeLayout(address),
   };
 }
@@ -104,18 +108,30 @@ const teamsApprovalHeadings = (
   why: "The agent's reason, in its own words",
 );
 
+/// The headings of the card once it is answered: none says the action was, or
+/// will be, done.
+const teamsAnsweredHeadings = (
+  whatItDoes: 'What this does',
+  change: 'Exactly what was asked for',
+  why: "The agent's reason, in its own words",
+);
+
 /// How many characters of an approval card's text go without a place to wrap,
 /// since phones cut a longer run off at the card's edge and say nothing.
 /// Up to 20 wrapped on an iPhone at its normal text size; larger sizes
 /// are not yet seen.
 const teamsApprovalWrapEvery = 8;
 
+/// The most bytes an approval card may be: under [teamsMessageByteCap] by
+/// enough that the card still fits once it is answered, whoever answered it.
+const teamsApprovalCardByteCap = teamsMessageByteCap - 1000;
+
 /// The card a person presses Approve or Refuse on: what the action does, the
 /// action itself, then the agent's reason.
 ///
 /// Each value of the first two is alone in a shaded box, in monospace, under
 /// its label, so a value can't pass for a label, a heading or another value.
-/// Only its whole size, [teamsMessageByteCap], limits a value.
+/// Only its whole size, [teamsApprovalCardByteCap], limits a value.
 ApprovalCardShape teamsApprovalCardLayout(TeamsBotConnectorAddress address) =>
     ApprovalCardShape.of(
       platform: teamsPlatform,
@@ -123,14 +139,7 @@ ApprovalCardShape teamsApprovalCardLayout(TeamsBotConnectorAddress address) =>
       delivery: _postedUnder(address),
       escapeTables: {_shownAsWritten: _showsAsWritten},
       body: _activity({
-        'body': ListPart([
-          _heading(teamsApprovalHeadings.whatItDoes),
-          EachField(CardFields.whatItDoes, _labelAndBoxedValue()),
-          _heading(teamsApprovalHeadings.change),
-          EachField(CardFields.change, _labelAndBoxedValue()),
-          _heading(teamsApprovalHeadings.why),
-          _textRuns([_run(WhyPart(_cardText(maxLength: 4000)))]),
-        ]),
+        'body': ListPart(_whatACardIsAbout(teamsApprovalHeadings)),
         'actions': ListPart([
           _verdictButton('Approve', CardActionVerb.approve, CardButton.approve),
           // The relay reads this verb as a HeldOffVerdict, which the flight
@@ -138,8 +147,44 @@ ApprovalCardShape teamsApprovalCardLayout(TeamsBotConnectorAddress address) =>
           _verdictButton('Refuse', CardActionVerb.notYet, CardButton.refuse),
         ]),
       }),
-      mostBytes: teamsMessageByteCap,
+      mostBytes: teamsApprovalCardByteCap,
     )!; // each field, label, value and secret once
+
+/// What replaces an approval card for everyone once it is answered or runs
+/// out of time: how it ended, then the card's own words, and no buttons.
+///
+/// How it ended comes first, large and bold, in a box of the style Adaptive
+/// Cards keep for an accent. No other part of the card has a box of that
+/// style, so the agent's reason can't pass for it by saying the same words.
+AnsweredCardShape teamsAnsweredCardLayout(TeamsBotConnectorAddress address) =>
+    AnsweredCardShape.of(
+      platform: teamsPlatform,
+      driver: teamsPostDriver,
+      delivery: _changedUnder(address),
+      escapeTables: {_shownAsWritten: _showsAsWritten},
+      body: _activity({
+        'body': ListPart([
+          _object({
+            'type': _fixed('Container'),
+            'style': _fixed('accent'),
+            'items': ListPart([
+              _textRuns([
+                _object({
+                  'type': _fixed('TextRun'),
+                  // Its box and this many characters weigh less than the
+                  // buttons that go and [teamsApprovalCardByteCap]'s room.
+                  'text': CardResultPart(_cardText(maxLength: 300)),
+                  'weight': _fixed('Bolder'),
+                  'size': _fixed('Large'),
+                }),
+              ]),
+            ]),
+          }),
+          ..._whatACardIsAbout(teamsAnsweredHeadings),
+        ]),
+      }),
+      mostBytes: teamsMessageByteCap,
+    )!; // each field, label and value once, how it ended once, and the message
 
 /// A notice that something was refused: the flight director's sentence alone,
 /// in a box of the style Adaptive Cards keep for a warning, which no post
@@ -180,14 +225,26 @@ final teamsPostReadingRule = CreationReadingRule.of(
 PostAsWebRequests _postedUnder(TeamsBotConnectorAddress address) =>
     PostAsWebRequests.of(
       base: address.base,
-      segments: [
-        LiteralSegment.of('v3')!,
-        LiteralSegment.of('conversations')!,
-        PinnedSegment(teamsConversationPin),
-        LiteralSegment.of('activities')!,
-      ],
+      segments: _activities,
       response: teamsPostReadingRule,
     )!; // its literal segments are plain words
+
+/// A change to a message already posted: the Bot Connector's PUT to that
+/// message, which it answers as it answers a post, with the message's own id.
+PostAsWebRequests _changedUnder(TeamsBotConnectorAddress address) =>
+    PostAsWebRequests.of(
+      base: address.base,
+      segments: [..._activities, const ChangedMessageSegment()],
+      response: teamsPostReadingRule,
+      method: MethodOfRequest.put,
+    )!; // as above
+
+final _activities = [
+  LiteralSegment.of('v3')!,
+  LiteralSegment.of('conversations')!,
+  PinnedSegment(teamsConversationPin),
+  LiteralSegment.of('activities')!,
+];
 
 /// An activity holding one Adaptive Card with these further [cardFields].
 ObjectPart<K> _activity<K extends MessageKind>(
@@ -216,7 +273,20 @@ ObjectPart<K> _object<K extends MessageKind>(
 FixedPart<K> _fixed<K extends MessageKind>(Object value) =>
     FixedPart(JsonValue.parse(value));
 
-ObjectPart<InACard> _heading(String text) => _object({
+/// What the action does, the action itself, then the agent's reason, each
+/// under its heading.
+List<ListEntry<K>> _whatACardIsAbout<K extends ACardKind>(
+  ({String whatItDoes, String change, String why}) headings,
+) => [
+  _heading(headings.whatItDoes),
+  EachField(CardFields.whatItDoes, _labelAndBoxedValue()),
+  _heading(headings.change),
+  EachField(CardFields.change, _labelAndBoxedValue()),
+  _heading(headings.why),
+  _textRuns([_run(WhyPart(_cardText(maxLength: 4000)))]),
+];
+
+ObjectPart<K> _heading<K extends ACardKind>(String text) => _object({
   'type': _fixed('TextBlock'),
   'text': _fixed(text),
   'weight': _fixed('Bolder'),

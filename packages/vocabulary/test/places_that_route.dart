@@ -8,8 +8,8 @@ import 'package:is_teams_vocabulary/is_teams_vocabulary.dart';
 /// at any depth, or make a place of one of [teamsFieldsThatHoldThose].
 List<String> placesThatRoute(PostShape shape) => switch (shape) {
   OrdinaryPostShape(:final body) || LiveTextShape(:final body) => _in(body),
-  // Neither can hold a place, by type.
-  ApprovalCardShape() || NoticeShape() => const [],
+  // None can hold a place, by type.
+  ApprovalCardShape() || AnsweredCardShape() || NoticeShape() => const [],
 };
 
 List<String> _in(ListEntry<InAPost> entry) => switch (entry) {

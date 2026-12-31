@@ -19,7 +19,7 @@ platform.
   null unless the service URL is plain https. `teamsConversationOrigin`
   and `teamsConversationPathPrefix` are gone: the shape fills the address
   in.
-- `TeamsLayout`, the three layouts, each for the `TeamsBotConnectorAddress` an
+- `TeamsLayout`, the four layouts, each for the `TeamsBotConnectorAddress` an
   agency allows, sent by `web-driver` as web requests:
   - `ordinaryPost`: an Adaptive Card 1.5 a message, everything fixed but the
     card's `body` (`teamsCardBodyPlace`), with Close trajectory on the last.
@@ -29,8 +29,12 @@ platform.
     in monospace, under its label; the agent's reason comes last. No text is
     redrawn as markdown, `&lt;` or `{{DATE(...)}}`, each line end shows `↵`,
     and a long run can wrap every 8 characters. A card over
-    `teamsMessageByteCap` isn't made. Each button's `data` carries its own
+    `teamsApprovalCardByteCap` isn't made, so every one still fits once it is
+    answered. Each button's `data` carries its own
     secret (`teamsCardSecretField`).
+  - `answeredCard`: what replaces that card for everyone, by the Bot
+    Connector's PUT to its message: how it ended, first and in a box of its
+    own style, then all the card said, and no buttons.
   - `refusalNotice`: the flight director's sentence alone, in a box of its own
     style.
 - `teamsFieldsNeverAPlace` and `teamsFieldsThatHoldThose`: what no layout may

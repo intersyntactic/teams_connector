@@ -204,9 +204,10 @@ one entry per event. The way out is described, never sent: Teams' layouts
 (`packages/vocabulary/lib/src/teams_layouts.dart`) are data an agency signs
 off, `drawTeamsPost` (`packages/posting/lib/src/teams_post_drawing.dart`) says
 what goes in the body of each card of an ordinary post, and our side writes
-the messages. Approval cards and refusal notices are our side's alone. The
+the messages. Approval cards, what replaces
+one once it is answered, and refusal notices are our side's alone. The
 connector holds no bot secret. Still to come: the program that answers
-drawing requests, and the layout of a card that has been answered.
+drawing requests.
 
 ## Installing the bot in a tenant
 

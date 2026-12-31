@@ -54,7 +54,12 @@ void main() {
     test('has a name of its own', () {
       expect(
         {for (final l in TeamsLayout.values) l.wire},
-        {'teams_ordinary_post', 'teams_approval_card', 'teams_refusal_notice'},
+        {
+          'teams_ordinary_post',
+          'teams_approval_card',
+          'teams_answered_card',
+          'teams_refusal_notice',
+        },
       );
     });
 

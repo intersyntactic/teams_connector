@@ -9,7 +9,7 @@ must agree on:
   `PostEndpoint` pinning the activity's `serviceUrl` and conversation.
 - `TeamsLayout`: how each kind of message to Teams looks, as data an agency
   signs off, each under a name that stays the same: an ordinary post, an
-  approval card and a refusal notice. `under` takes the
+  approval card, that card once it is answered, and a refusal notice. `under` takes the
   `TeamsBotConnectorAddress` the agency allows, on
   `https://smba.trafficmanager.net/`.
 - `teamsFieldsNeverAPlace`: the fields of a Teams message no layout may let a
