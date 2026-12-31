@@ -60,9 +60,10 @@ enum TeamsLayout {
 ///
 /// Nothing checks what goes in it. It can hold an image, whose address a
 /// reader's app fetches; links, and buttons that open a web page; a button
-/// that posts words of the connector's as the person who presses it; and a
-/// card that looks like an approval card, though a press on one carries no
-/// secret that counts. It can't name the message's sender or recipient, or
+/// that posts words of the connector's as the person who presses it, or
+/// closes the trajectory open there whatever its title says; and a card that
+/// looks like an approval card, though a press on one carries no secret that
+/// counts. It can't name the message's sender or recipient, or
 /// the conversation it goes to, since those fields are outside it. Whether
 /// Teams takes a mention from a card nested in it isn't known.
 final teamsCardBodyPlace = PlaceName.parse('body')!;

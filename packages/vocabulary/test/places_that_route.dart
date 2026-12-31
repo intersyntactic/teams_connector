@@ -18,7 +18,8 @@ List<String> _in(ListEntry<InAPost> entry) => switch (entry) {
       if (teamsFieldsNeverAPlace.contains(key.toLowerCase())
           ? _hasAPlace(field.whenThere)
           : teamsFieldsThatHoldThose.contains(key.toLowerCase()) &&
-                _isAPlace(field.whenThere))
+                _isAPlace(field.whenThere) &&
+                !_isTheCardBody(key, field))
         key
       else
         ..._in(field.whenThere),
@@ -28,6 +29,13 @@ List<String> _in(ListEntry<InAPost> entry) => switch (entry) {
   ],
   _ => const [],
 };
+
+/// Whether [field], at [key], is the one place let out: a card's whole body.
+bool _isTheCardBody(String key, MessageField<InAPost> field) =>
+    key == 'body' &&
+    field is PlacePart &&
+    field.name == teamsCardBodyPlace &&
+    field.takes == PlaceTakes.json;
 
 /// Whether [entry] is a place, or a list with an item that is one.
 bool _isAPlace(ListEntry<InAPost> entry) =>

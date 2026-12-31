@@ -103,6 +103,21 @@ void main() {
       );
     });
 
+    test('of 500 KB under a wide header is drawn in a few seconds, however '
+        'wide', () {
+      for (final width in [1000, 3000, 6000, 13500]) {
+        final table = '|${'h' * width}|\n|-|\n${'a\n' * 250000}';
+        final clock = Stopwatch()..start();
+        final bodies = teamsCardBodies(table, mostBytes: 27000);
+        expect(
+          clock.elapsed,
+          lessThan(const Duration(seconds: 8)),
+          reason: '$width',
+        );
+        expect(bodies.every((body) => _bytes(body) <= 27000), isTrue);
+      }
+    });
+
     test('of 500 KB of table is drawn in a few seconds', () {
       for (final columns in [2, 10, 100]) {
         final row = '|${' x |' * columns}';

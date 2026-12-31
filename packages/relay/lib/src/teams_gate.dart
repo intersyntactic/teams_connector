@@ -100,10 +100,13 @@ enum TeamsRefusal {
   /// Refused, not acknowledged, so nobody believes it counted.
   verdictWithoutSecret(RefusalStatus.badRequest, 'card press without a secret'),
 
-  /// A message a card's button posted as the person who pressed it, which
-  /// Teams tells apart only by the `value` it carries. The words are the
-  /// button's, so recording it would put them in that person's mouth. No card
-  /// of ours has such a button.
+  /// A message carrying a `value`, which a card's button posted as the person
+  /// who pressed it. The words are the button's, so recording it would put
+  /// them in that person's mouth. No card of ours has such a button.
+  ///
+  /// This may not catch every such button: by Microsoft's docs an `imBack`,
+  /// or a `messageBack` given no `value`, may arrive looking typed. What
+  /// Teams really sends for either is not yet measured.
   messageFromAButton(RefusalStatus.forbidden, 'message posted by a button'),
 
   /// Authentic, but not one of [TeamsEvent]'s cases, so there is nothing
@@ -673,9 +676,8 @@ TeamsGateDecision? _project(
   final name = a.stringOrNull('name');
   // wire-ok: the activity type and invoke name, read here into TeamsEvent.
   return switch ((type, name)) {
-    ('message', _) when a.raw('value') != null => const TeamsActivityRefused(
-      TeamsRefusal.messageFromAButton,
-    ),
+    ('message' || 'messageUpdate', _) when a.raw('value') != null =>
+      const TeamsActivityRefused(TeamsRefusal.messageFromAButton),
     ('message', _) => message(),
     ('messageUpdate', _) => messageUpdate(),
     ('messageDelete', _) => TeamsActivityTaken(

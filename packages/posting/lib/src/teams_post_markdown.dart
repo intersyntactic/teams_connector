@@ -7,6 +7,8 @@
 /// own, and everything else stays TextBlock markdown, as the model wrote it.
 library;
 
+import 'dart:convert';
+
 import 'package:is_teams_vocabulary/is_teams_vocabulary.dart'
     show TeamsCodeLanguage;
 
@@ -167,16 +169,25 @@ final class TableBlock extends PostMarkdownBlock {
   };
 
   /// Its rows across tables that each [fits], each with the header. A table
-  /// that can't keep that shape, a header or one row too big for any
-  /// message, is drawn as its [source] instead, cut as prose. Which of the
-  /// two it is is settled for the whole table before the first piece.
+  /// that can't keep that shape is drawn as its [source] instead, cut as
+  /// prose: one with a row too big for any message, or a header that would
+  /// fill more than a quarter of each, since every piece repeats it. Which of
+  /// the two it is is settled for the whole table before the first piece.
   @override
   Iterable<PostMarkdownBlock> splitToFit(
     bool Function(PostMarkdownBlock piece) fits,
   ) sync* {
     TableBlock of(List<TableRowAsWritten> rows) =>
         TableBlock(header, delimiterLine, rows);
-    if (!fits(of(const [])) || rows.any((row) => !fits(of([row])))) {
+    // A row adds to a table the bytes it takes alone, whatever is beside it,
+    // so when the heaviest fits, each does.
+    TableRowAsWritten? heaviest;
+    var most = 0;
+    for (final row in rows) {
+      final size = utf8.encode(jsonEncode([row.cells, row.line])).length;
+      if (heaviest == null || size > most) (heaviest, most) = (row, size);
+    }
+    if (!fits(of([header, header, header])) || !fits(of([?heaviest]))) {
       yield* ProseBlock(source).splitToFit(fits);
       return;
     }

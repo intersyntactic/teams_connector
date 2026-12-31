@@ -51,10 +51,9 @@ const teamsFieldsNeverAPlace = {
 /// layout may have places inside one, but never make a place of one, which
 /// would let a connector write those fields itself.
 ///
-/// A card's `body` isn't here, though an element in it can hold an action, or
-/// a card of its own, and so all of these. A post's text needs the whole
-/// body, so [teamsCardBodyPlace] is the one place that reaches them, and says
-/// what that lets out.
+/// A list of a card's elements is one, since an element can hold an action,
+/// or a card of its own. A post's text needs a whole `body`, so
+/// [teamsCardBodyPlace] there is the one exception, and says what it lets out.
 const teamsFieldsThatHoldThose = {
   'attachments',
   'content',
@@ -64,6 +63,12 @@ const teamsFieldsThatHoldThose = {
   'selectaction',
   'inlineaction',
   'fallback',
+  'body',
+  'items',
+  'columns',
+  'rows',
+  'cells',
+  'inlines',
   // An action's, which holds `msteams`: what a press sends, and as whom.
   'data',
 };

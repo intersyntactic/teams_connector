@@ -509,14 +509,17 @@ void main() {
         true,
         <Object?>[],
       ]) {
-        refused(
-          _gate({
-            ...message(text: 'Yes, go ahead'),
-            'replyToId': '1730881000000',
-            'value': value,
-          }),
-          TeamsRefusal.messageFromAButton,
-        );
+        for (final type in ['message', 'messageUpdate']) {
+          refused(
+            _gate({
+              ...message(text: 'Yes, go ahead'),
+              'type': type,
+              'replyToId': '1730881000000',
+              'value': value,
+            }),
+            TeamsRefusal.messageFromAButton,
+          );
+        }
       }
     });
 
