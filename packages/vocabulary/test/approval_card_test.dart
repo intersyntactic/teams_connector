@@ -539,7 +539,13 @@ void main() {
       test('a full card, the longest message id and the longest name a rules '
           'file takes fit together', () {
         final longestId = ServerAssignedMessageId.parse('1' * 256)!;
-        for (final name in ['N${'-' * 62}k', 'N${' -' * 31}k', '语' * 64]) {
+        for (final name in [
+          'a' * 64,
+          'a-' * 32,
+          // As a card may show the one before, a space for each hyphen.
+          '${'a ' * 31}ab',
+          '语' * 64,
+        ]) {
           expect(name, hasLength(64));
           for (final character in ['x', '语', '-']) {
             final full = saying(
