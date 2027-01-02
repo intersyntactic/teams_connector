@@ -191,7 +191,8 @@ void main() {
       expect(await answers(1), [isA<DrawnPost>()]);
       await stop();
       expect(await process.exitCode.timeout(const Duration(seconds: 20)), 1);
-      expect(await said, contains('teams-post-drawing: '));
+      // The line a deploy waits for, to know it started well.
+      expect(await said, startsWith('teams-post-drawing: caught up: '));
     });
 
     test('as a process, prints a whole layout before it ends', () async {
