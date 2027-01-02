@@ -1,4 +1,6 @@
 import 'package:checked_json/checked_json.dart';
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show ApprovalCardSecretSha256;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart';
 
 import 'package:is_teams_vocabulary/is_teams_vocabulary.dart';
@@ -220,6 +222,13 @@ sealed class TeamsEvent {
           final t? => _required(TrajectoryId.parse(t), 'trajectory'),
           null => null,
         },
+        secretSha256: switch (p.stringOrNull('secretSha256')) {
+          final s? => _required(
+            ApprovalCardSecretSha256.parse(s),
+            'secretSha256',
+          ),
+          null => null,
+        },
       ),
       _Kind.messageActionOpen => TeamsMessageActionOpen(
         conversation: conversation,
@@ -298,7 +307,7 @@ sealed class TeamsEvent {
 /// to what the relay records bumps it; a change to how the translator reads
 /// the same bytes keeps it. The translator reads this version alone: an
 /// older one is unreadable to it, and a newer one is for a newer translator.
-const teamsProjectionVersion = 3;
+const teamsProjectionVersion = 4;
 
 /// What the relay records for a delivery whose body can't be decoded: that
 /// one came, and nothing of what it held. It names no kind, so it is no
@@ -332,7 +341,7 @@ enum _Kind {
   message('message', {'text', 'mentions', 'quote', 'replyTo', 'attachments'}),
   messageUpdate('messageUpdate', {'text', 'mentions', 'channelEventType'}),
   messageDelete('messageDelete', {'channelEventType'}),
-  cardAction('cardAction', {'card', 'verb', 'trajectory'}),
+  cardAction('cardAction', {'card', 'verb', 'trajectory', 'secretSha256'}),
   messageActionOpen('messageActionOpen', {'command', 'message'}),
   messageActionSubmit('messageActionSubmit', {'command', 'message', 'entered'}),
   conversationUpdate('conversationUpdate', {'added', 'removed'}),
@@ -634,8 +643,8 @@ final class TeamsMessageDelete extends TeamsEvent {
 }
 
 /// An `invoke` named `adaptiveCard/action`: an action on a card was pressed.
-/// Of what the card sent back, only the verb and the trajectory a Close
-/// names are kept.
+/// Of what the card sent back, only the verb, the trajectory a Close names
+/// and the sha256 of a verdict's secret are kept.
 final class TeamsCardAction extends TeamsEvent {
   const TeamsCardAction({
     required super.conversation,
@@ -652,6 +661,7 @@ final class TeamsCardAction extends TeamsEvent {
     this.card,
     this.verb,
     this.trajectory,
+    this.secretSha256,
   });
 
   /// The card's own activity id.
@@ -666,6 +676,12 @@ final class TeamsCardAction extends TeamsEvent {
   /// trajectory open where the press came from.
   final TrajectoryId? trajectory;
 
+  /// The sha256 of the secret the pressed Approve or Refuse carried, never
+  /// the secret, since a reader of this could approve with it. Whether it is
+  /// that card's is for the flight director to say. The gate takes no
+  /// verdict without one; null for any other press.
+  final ApprovalCardSecretSha256? secretSha256;
+
   @override
   _Kind get _kind => _Kind.cardAction;
 
@@ -674,6 +690,7 @@ final class TeamsCardAction extends TeamsEvent {
     'card': card,
     'verb': verb?.asSent,
     'trajectory': trajectory?.hex,
+    'secretSha256': secretSha256?.hex,
   };
 }
 

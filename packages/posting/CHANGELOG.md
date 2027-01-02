@@ -6,24 +6,24 @@ main.
 
 ## 0.3.0
 
-r5: posting draws; the flight director checks.
+r5: posting says what goes in a card's body, and our side writes the message.
 
-- `drawTeamsPost` answers a granted post with a `DrawnPost` of activity
-  bodies, or a `RefusedToDraw`: `unknownShape` for a shape not Teams' or an
-  endpoint it won't take, `tooLong` past 10 messages or for a piece no
-  message holds. It never throws. Text and footer come from
-  `textSlotSources`.
-- `teamsPostMessages` is the drawing as plain activities, null where it
-  can't fit.
-- Every text a card holds is a run of the post or its footer: a quote is
-  one TextBlock per line, a fence keeps its indent, a table with `\|` in a
-  cell or a row longer than its header is drawn as written, text of only
-  blank lines is read with `\n` line ends, and a split table's later
-  pieces fall back to their own rows alone.
+- `drawTeamsPost` answers a drawing request with a `DrawnPost`, the elements of
+  each card's `body` at `teamsCardBodyPlace` and nothing else, or a
+  `RefusedToDraw`: `UnknownShape` for a layout not Teams' or a conversation it
+  won't take, `TooManyMessages` with how many the post would take, `TooLong`
+  when the footer leaves no room for the text. It never throws.
+- The program `teams-post-drawing` is new: `answer-requests` answers the
+  flight director's requests in the logbook, with is_post_drawing_loop, and
+  `layout` prints a layout as JSON. It replaces the program of that name,
+  which drew one post from stdin.
+- `teamsCardBodies` is the drawing as plain data.
+- A table with a row longer than its header is drawn as written, since a card
+  would lose the rest of the row.
 - A post too long is refused, never cut off: the cut-off note is gone.
 - Removed: `TeamsPostRequests`, `teamsPostActivities`, `teamsPostRequest`,
-  `teamsUpdateRequest`, `TeamsPost`, `teamsPostReadingRule` (now in
-  is_teams_vocabulary) and the `teams-post-drawing` program.
+  `teamsUpdateRequest`, `TeamsPost` and `teamsPostReadingRule` (now in
+  is_teams_vocabulary).
 - On is_conversation_vocabulary ^0.17.0 and is_teams_vocabulary ^0.3.0.
 
 ## 0.2.1

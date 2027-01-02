@@ -15,6 +15,9 @@ r5: one entry per event, raw bytes kept apart.
   naming the sha256 of the projection it read, and nothing for an
   activity with nothing to admit or one it can't read. Opening the call
   settings dialog is nothing to admit, so it is answered without a write.
+- A message carrying a `value`, or an edit of one, is refused with a 403 and
+  not recorded: a card's button posted it as the person who pressed it, so
+  the words aren't theirs. A button that sends no `value` isn't caught.
 - `teams-relay` needs `RAW_DELIVERIES_ROOT`, is_relay's 30-day store of
   each projection; never the activity as it arrived.
 - A translated event's `postEndpoint` is `teamsPostEndpoint`'s
@@ -24,6 +27,11 @@ r5: one entry per event, raw bytes kept apart.
   `ServerAssignedMessageId`: the press's `replyToId`, which is the `id` the
   Bot Connector gave the post, exactly as the post's grant records it. It
   was `<conversation>|<id>`. A Close still names its message that way.
+- An Approve or a Refuse carries its button's secret. The gate hashes it
+  while it builds the projection, so only the sha256 is recorded, on
+  `ShownMessageJudged.approvalCardSecretSha256`. One with no secret in its
+  form is refused with a 400, logged as `card press without a secret`, and
+  not recorded. The projection is version 4.
 - Tests: every delivery translated twice names the same events
   (`compareEventIdentities`), and every entry it writes reads back as
   Teams'.

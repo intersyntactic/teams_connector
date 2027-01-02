@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
 import 'package:is_content_id/is_content_id.dart' show ObjectId;
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show ApprovalCardSecret;
 import 'package:is_relay/is_relay.dart';
 import 'package:is_relayed_event_vocabulary/is_relayed_event_vocabulary.dart'
     show EntriesToWrite, RelayedEvent, encodeRelayedTranslations;
@@ -203,6 +205,158 @@ void main() {
     });
     expect(logbook.recorded, hasLength(1));
   });
+
+  test("records only the sha256 of a verdict's secret, in the logbook and "
+      'the raw store alike', () async {
+    expect((await post(cardAction())).$1, 200);
+    final hash = ApprovalCardSecret.parse(cardSecret)!.sha256.hex;
+    expect(hash.allMatches(recordedText()), hasLength(2));
+    expect(recordedText(), isNot(contains(cardSecret)));
+    expect(logged.join('\n'), isNot(contains(cardSecret)));
+  });
+
+  test('works the sha256 out itself, whatever hash a press brings', () async {
+    final theirs = ApprovalCardSecret.parse('0c' * 32)!.sha256.hex;
+    final press = cardAction();
+    final value = press['value']! as Map<String, Object?>; // cast-ok: fixture
+    final action = value['action']! as Map<String, Object?>; // cast-ok: fixture
+    for (final at in [press, value, action]) {
+      at['secretSha256'] = theirs;
+    }
+    action['data'] = {'secret': cardSecret, 'secretSha256': theirs};
+    expect((await post(press)).$1, 200);
+    expect(recordedText(), isNot(contains(theirs)));
+    expect(
+      recordedText(),
+      contains(ApprovalCardSecret.parse(cardSecret)!.sha256.hex),
+    );
+    action['data'] = {'secretSha256': theirs};
+    expect((await post(press)).$1, 400);
+  });
+
+  group("keeps nothing of a card Teams hands back, its buttons' secrets "
+      'least of all, when the card comes', () {
+    final card = {
+      'contentType': 'application/vnd.microsoft.card.adaptive',
+      'content': {
+        'type': 'AdaptiveCard',
+        'actions': [
+          {
+            'type': 'Action.Execute',
+            'verb': 'approve',
+            'data': {'secret': cardSecret},
+          },
+        ],
+      },
+    };
+    final echoed = <String, Map<String, Object?>>{
+      'as an attachment': {
+        ...message(),
+        'attachments': [card],
+      },
+      'as an attachment of an edit': {
+        ...message(),
+        'type': 'messageUpdate',
+        'channelData': {
+          'eventType': 'editMessage',
+          'tenant': {'id': tenant},
+        },
+        'attachments': [card],
+      },
+      'as text in an attachment': {
+        ...message(),
+        'attachments': [
+          {...card, 'content': jsonEncode(card['content'])},
+        ],
+      },
+      'inside a quoted reply': {
+        ...message(),
+        'entities': [
+          {
+            'type': 'quotedReply',
+            'quotedReply': {
+              'messageId': '1730881000000',
+              'senderId': '28:$appId',
+              'content': card,
+              'attachments': [card],
+            },
+          },
+        ],
+      },
+      'in a field of its own': {...message(), 'summary': jsonEncode(card)},
+      'as the message an action was opened on': {
+        ...cardAction(),
+        'name': 'composeExtension/fetchTask',
+        'value': {
+          'commandId': callSettingsCommandId,
+          'messagePayload': {
+            'id': '1730881000000',
+            'attachments': [card],
+          },
+        },
+      },
+      'beside the action of a press': {
+        ...cardAction(),
+        'value': {
+          'action': {
+            'type': 'Action.Execute',
+            'verb': 'approve',
+            'data': {'secret': cardSecret, 'other': cardSecret},
+          },
+          'card': card,
+        },
+      },
+    };
+    for (final MapEntry(key: how, value: activity) in echoed.entries) {
+      test(how, () async {
+        expect((await post(activity)).$1, 200);
+        expect(raw.kept, hasLength(1));
+        expect(recordedText(), isNot(contains(cardSecret)));
+        expect(logged.join('\n'), isNot(contains(cardSecret)));
+      });
+    }
+  });
+
+  test('refuses a message a button posted as the person who pressed it, '
+      'keeping none of it', () async {
+    final (status, _, _) = await post({
+      ...message(text: 'Yes, go ahead'),
+      'value': {'secret': cardSecret},
+    });
+    expect(status, 403);
+    expect(logbook.recorded, isEmpty);
+    expect(raw.kept, isEmpty);
+    expect(logged.join('\n'), contains('message posted by a button'));
+    expect(logged.join('\n'), isNot(contains(cardSecret)));
+  });
+
+  for (final (what, data) in <(String, Object?)>[
+    ('no data', null),
+    ('no secret', <String, Object?>{}),
+    ('a secret too short', {'secret': '0a' * 31}),
+    ('a secret in capitals', {'secret': '0A' * 32}),
+    ('a secret that is no string', {'secret': 7}),
+  ]) {
+    test('refuses an Approve or a Refuse with $what, saying so in the log '
+        'and recording nothing', () async {
+      for (final verb in ['approve', 'notyet']) {
+        final press = cardAction();
+        final action =
+            (press['value']! as Map<String, Object?>)['action']!
+                as Map<String, Object?>; // cast-ok: this fixture's own
+        action['verb'] = verb;
+        data == null ? action.remove('data') : action['data'] = data;
+        final (status, body, _) = await post(press);
+        expect(status, 400);
+        expect(body, isNot(contains('Got it')));
+      }
+      expect(logbook.recorded, isEmpty);
+      expect(raw.kept, isEmpty);
+      expect(logged, hasLength(2));
+      expect(logged, everyElement(contains('card press without a secret')));
+      expect(logged.join('\n'), isNot(contains('0a0a')));
+    });
+  }
 
   final openSettings = {
     ...cardAction(),

@@ -1,145 +1,178 @@
-/// The Teams drawing of a post: how a post shows in a Teams conversation,
-/// going out.
+/// The Teams drawing of a post: what goes in each message's card, going out.
 ///
 /// A post is drawn as an Adaptive Card per message, its text in it, and at
 /// the bottom of the last a footer saying the turn and how full the
-/// model's context is, with "Close trajectory" in the card's menu. A post
-/// too long for one message is split across several, in order. One that
-/// needs more than [teamsPostMaxMessages] is refused, never cut off.
+/// model's context is. A post too long for one message is split across
+/// several, in order. One that needs more than its layout allows is refused,
+/// never cut off.
 ///
-/// [drawTeamsPost] answers a granted post with the bodies it draws, which
-/// the flight director checks against [TeamsPostShape] before sending.
+/// [drawTeamsPost] answers a drawing request with the elements of each card's
+/// body and nothing else. Our side writes the messages around them, "Close
+/// trajectory" included, from the signed-off layout.
 library;
 
 import 'dart:convert';
 
-import 'package:checked_json/checked_json.dart' show JsonObject;
+import 'package:checked_json/checked_json.dart' show JsonValue;
 import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
     show
-        AnswerToPostGrant,
+        AnswerToDrawingRequest,
         DrawnPost,
+        MessageContents,
+        OrdinaryPostShape,
+        PinnedBase,
+        PostAsWebRequests,
         PostContent,
         PostEndpoint,
-        PostShape,
+        PostText,
         RefusedToDraw,
-        TextSource,
+        TooLong,
+        TooManyMessages,
+        UnknownShape,
         WhyNotDrawn,
-        textSlotSources;
+        withLineFeeds;
 import 'package:is_model_vocabulary/is_model_vocabulary.dart' show ModelUsage;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart'
     show EntryId, TrajectoryId;
 import 'package:is_teams_vocabulary/is_teams_vocabulary.dart'
     show
-        CardActionVerb,
-        TeamsPostShape,
+        TeamsBotConnectorAddress,
+        teamsCardBodyPlace,
         teamsMessageByteCap,
-        teamsPostMaxMessages;
+        teamsOrdinaryPostLayout;
 
 import 'fitting_runs.dart';
 import 'teams_post_markdown.dart';
 
-/// The bodies of the Bot Connector requests that post [content] to [to]
-/// under [shape], for the post granted at [post] in [trajectory]; or a
-/// refusal when [shape] is none of [TeamsPostShape]'s or doesn't admit
-/// [to] (`unknownShape`), or the post needs more than
-/// [teamsPostMaxMessages] messages or a piece that no message can hold
-/// (`tooLong`). Never throws.
-///
-/// The text and the footer are each of [textSlotSources], the strings the
-/// check holds every text slot against, so each text a card holds is a
-/// run of one of them.
-AnswerToPostGrant drawTeamsPost({
+/// What goes in each card of the messages that post [content] to [to] under
+/// [shape], for the request written at [drawingRequest] in [trajectory]; or a
+/// refusal: `UnknownShape` when [shape] isn't [teamsOrdinaryPostLayout] or
+/// doesn't admit [to], `TooManyMessages` when the post needs more than
+/// [shape] allows, and `TooLong` when the footer leaves no room for the text.
+/// Never throws.
+AnswerToDrawingRequest drawTeamsPost({
   required TrajectoryId trajectory,
-  required EntryId post,
-  required PostShape shape,
+  required EntryId drawingRequest,
+  required OrdinaryPostShape shape,
   required PostEndpoint to,
   required PostContent content,
 }) {
-  RefusedToDraw refused(WhyNotDrawn why) =>
-      RefusedToDraw(trajectory: trajectory, post: post, why: why);
-
-  if (TeamsPostShape.of(shape) == null ||
-      to.platform != shape.platform ||
-      !shape.admitsPins(to.pinMap)) {
-    return refused(WhyNotDrawn.unknownShape);
-  }
-  // Teams' shapes join no footer to the text, so the text and the footer
-  // are sources of their own, in that order.
-  final sources = textSlotSources(shape, content, TextSource.post);
-  if (sources == null) return refused(WhyNotDrawn.unknownShape);
-  final [text, ...footer] = sources;
-  final messages = teamsPostMessages(
-    text,
+  RefusedToDraw refused(WhyNotDrawn why) => RefusedToDraw(
     trajectory: trajectory,
-    footer: footer.firstOrNull,
+    drawingRequest: drawingRequest,
+    why: why,
   );
-  if (messages == null) return refused(WhyNotDrawn.tooLong);
+
+  if (!_isTeamsOrdinaryPostLayout(shape)) return refused(const UnknownShape());
+  // The last message is the biggest: only it has the menu.
+  final around = shape.messages(
+    to: to,
+    trajectory: trajectory,
+    contents: [_contentsOf(const [])],
+  );
+  if (around == null) return refused(const UnknownShape());
+  final room = teamsMessageByteCap - utf8.encode(jsonEncode(around)).length + 4;
+  // `+ 4`: the `[]` round the one message, and the empty body's own `[]`,
+  // which each body's size counts again.
+
+  final footer = switch (content.footer) {
+    PostText(:final value) => withLineFeeds(value),
+    null => null,
+  };
+  final footerSize = footer == null ? 0 : _sizeOf([_footerElement(footer)]);
+  if (TooLong.of(length: footerSize + _leastRoomForText, most: room)
+      case final tooLong?) {
+    return refused(tooLong);
+  }
+  final bodies = teamsCardBodies(
+    withLineFeeds(content.text.value),
+    footer: footer,
+    mostBytes: room,
+  );
+  if (bodies.length > shape.maxRequestsPerPost) {
+    return refused(TooManyMessages.of(bodies.length)!); // more than 1
+  }
   return DrawnPost.of(
     trajectory: trajectory,
-    post: post,
-    bodies: [for (final message in messages) JsonObject.of(message)],
-  )!; // teamsPostMessages draws at least one message
+    drawingRequest: drawingRequest,
+    contents: [for (final body in bodies) _contentsOf(body)],
+  )!; // there is always a body
 }
 
-/// The post [text] drawn for Teams: the messages it shows as, in posting
-/// order, each [byteCap] or less once encoded, the last carrying [footer]
-/// and the menu that closes [trajectory]. Always at least one; null when
-/// it would take more than [maxMessages], or a piece won't fit a message
-/// however it is cut, such as beside a footer too big for one. Pure: the
-/// same inputs draw the same bytes.
-List<Map<String, Object?>>? teamsPostMessages(
-  String text, {
-  required TrajectoryId trajectory,
-  String? footer,
-  int byteCap = teamsMessageByteCap,
-  int maxMessages = teamsPostMaxMessages,
-}) {
-  if (maxMessages < 1) return null;
-  bool fitsAsLast(List<PostMarkdownBlock> body) => _encodesWithin(
-    _activity(body, closes: trajectory, footer: footer),
-    byteCap,
-  );
-  // Every message is weighed as the last would be, footer and all, so one
-  // that fits stays fitting wherever it lands, the last place included.
-  bool fits(PostMarkdownBlock block) => fitsAsLast([block]);
-  // Pieces are cut only as messages need them, so a post past maxMessages
-  // costs about what maxMessages of it do.
-  final unread = postMarkdownBlocks(text)
-      .expand((block) => fits(block) ? [block] : block.splitToFit(fits))
-      .iterator;
-  final pieces = <PostMarkdownBlock>[];
-  bool cutAtLeast(int count) {
-    while (pieces.length < count && unread.moveNext()) {
-      pieces.add(unread.current);
-    }
-    return pieces.length >= count;
-  }
+/// The bytes a body must have left beside its footer. Any one character fits
+/// in it, however it is drawn: in a code block a character goes in twice, in
+/// up to twelve bytes each time.
+const _leastRoomForText = 1000;
 
+/// Whether [shape] is Teams' layout for an ordinary post, under whichever
+/// address its agency signed.
+bool _isTeamsOrdinaryPostLayout(OrdinaryPostShape shape) {
+  if (shape.delivery case PostAsWebRequests(address: final posted)
+      when posted.base is PinnedBase) {
+    final address = TeamsBotConnectorAddress.ofBase(posted.base);
+    return address != null && shape == teamsOrdinaryPostLayout(address);
+  }
+  return false;
+}
+
+MessageContents _contentsOf(List<Map<String, Object?>> body) =>
+    MessageContents({teamsCardBodyPlace: JsonValue.parse(body)});
+
+/// The post [text] as the bodies of the cards that show it, in posting order,
+/// each a list of elements [mostBytes] or less once encoded, the last ending
+/// with [footer]. Always at least one. Pure: the same inputs draw the same
+/// bytes.
+///
+/// A body goes over [mostBytes] only where one character beside [footer]
+/// would.
+List<List<Map<String, Object?>>> teamsCardBodies(
+  String text, {
+  String? footer,
+  required int mostBytes,
+}) {
+  List<Map<String, Object?>> body(
+    Iterable<PostMarkdownBlock> blocks, {
+    required bool isLast,
+  }) => [
+    for (final block in blocks) block.cardElement,
+    if (footer != null && isLast) _footerElement(footer),
+  ];
+  // Every body is weighed as the last would be, footer and all, so one that
+  // fits stays fitting wherever it lands, the last place included.
+  bool fitsAsLast(List<PostMarkdownBlock> blocks) =>
+      _encodesWithin(body(blocks, isLast: true), mostBytes);
+  bool fits(PostMarkdownBlock block) => fitsAsLast([block]);
+
+  final pieces = [
+    for (final block in postMarkdownBlocks(text))
+      if (fits(block)) block else ...block.splitToFit(fits),
+  ];
   final messages = <List<PostMarkdownBlock>>[];
   var start = 0;
-  while (cutAtLeast(start + 1)) {
-    if (messages.length == maxMessages) return null;
+  while (start < pieces.length) {
     final from = start;
     final end = endOfLongestRunThatFits(
       from,
-      (end) => cutAtLeast(end) && fitsAsLast(pieces.sublist(from, end)),
+      (end) => end <= pieces.length && fitsAsLast(pieces.sublist(from, end)),
     );
-    // The first piece of a message is in it whether it fits or not: one
-    // that doesn't is a piece no message can hold.
-    if (end == from + 1 && !fits(pieces[from])) return null;
     messages.add(pieces.sublist(from, end));
     start = end;
   }
   if (messages.isEmpty) messages.add(const []);
-  final drawn = [
-    for (var i = 0; i < messages.length; i++)
-      i == messages.length - 1
-          ? _activity(messages[i], closes: trajectory, footer: footer)
-          : _activity(messages[i], closes: null, footer: null),
+  return [
+    for (final (index, blocks) in messages.indexed)
+      body(blocks, isLast: index == messages.length - 1),
   ];
-  // Only a footer alone too big for a message reaches here unfitting.
-  return drawn.every((m) => _encodesWithin(m, byteCap)) ? drawn : null;
 }
+
+Map<String, Object?> _footerElement(String footer) => {
+  'type': 'TextBlock',
+  'text': footer,
+  'wrap': true,
+  'isSubtle': true,
+};
+
+int _sizeOf(Object? json) => utf8.encode(jsonEncode(json)).length;
 
 /// The footer under a post: `3.7 · context 152k of 200k (76%)`, with each
 /// part only when given, or null when none is. [turn] and [step] are as
@@ -236,46 +269,3 @@ final class _ByteCounter implements Sink<List<int>> {
 final class _PastByteCap implements Exception {
   const _PastByteCap();
 }
-
-/// One message: an Adaptive Card 1.5, the shape that rendered in every
-/// tenant tried, holding [blocks], then the [footer] when there is one. A post's last message [closes] its trajectory:
-/// "Close trajectory" as a secondary action, which Teams draws in the
-/// card's overflow menu rather than as a button, its data naming the
-/// trajectory. A press is read as [CardActionVerb.close].
-Map<String, Object?> _activity(
-  List<PostMarkdownBlock> blocks, {
-  required TrajectoryId? closes,
-  required String? footer,
-}) => {
-  'type': 'message',
-  'attachments': [
-    {
-      'contentType': 'application/vnd.microsoft.card.adaptive',
-      'content': {
-        r'$schema': 'http://adaptivecards.io/schemas/adaptive-card.json',
-        'type': 'AdaptiveCard',
-        'version': '1.5',
-        'body': [
-          for (final block in blocks) block.cardElement,
-          if (footer != null)
-            {
-              'type': 'TextBlock',
-              'text': footer,
-              'wrap': true,
-              'isSubtle': true,
-            },
-        ],
-        if (closes != null)
-          'actions': [
-            {
-              'type': 'Action.Execute',
-              'title': 'Close trajectory',
-              'verb': CardActionVerb.close.asSent,
-              'data': {'trajectory': closes.hex},
-              'mode': 'secondary',
-            },
-          ],
-      },
-    },
-  ],
-};

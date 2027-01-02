@@ -37,6 +37,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:checked_json/checked_json.dart';
+import 'package:is_conversation_vocabulary/is_conversation_vocabulary.dart'
+    show ApprovalCardSecret;
 import 'package:is_relay/is_relay.dart' show RefusalStatus;
 import 'package:is_node_vocabulary/is_node_vocabulary.dart' show TrajectoryId;
 import 'package:pointycastle/api.dart';
@@ -93,6 +95,19 @@ enum TeamsRefusal {
     'recipient is not the bot the token is for',
   ),
   tenantNotAllowed(RefusalStatus.forbidden, 'tenant not allowed'),
+
+  /// An Approve or a Refuse whose button carried no secret in its form.
+  /// Refused, not acknowledged, so nobody believes it counted.
+  verdictWithoutSecret(RefusalStatus.badRequest, 'card press without a secret'),
+
+  /// A message carrying a `value`, which a card's button posted as the person
+  /// who pressed it. The words are the button's, so recording it would put
+  /// them in that person's mouth. No card of ours has such a button.
+  ///
+  /// This may not catch every such button: by Microsoft's docs an `imBack`,
+  /// or a `messageBack` given no `value`, may arrive looking typed. What
+  /// Teams really sends for either is not yet measured.
+  messageFromAButton(RefusalStatus.forbidden, 'message posted by a button'),
 
   /// Authentic, but not one of [TeamsEvent]'s cases, so there is nothing
   /// the relay may record of it.
@@ -482,7 +497,7 @@ String? _tenant(JsonObject a, JsonObject conversation) =>
 /// Every part read is read whole into its type, or the activity is refused
 /// as malformed: nothing sent is left out of the event, but for a
 /// conversation type Teams does not name.
-TeamsActivityTaken? _project(
+TeamsGateDecision? _project(
   TeamsSourceSpec spec,
   JsonObject a,
   BotAppId bot,
@@ -515,8 +530,7 @@ TeamsActivityTaken? _project(
   final channelEventType = channelData?.stringOrNull('eventType');
   final channel = channelData?.objectOrNull('channel')?.stringOrNull('id');
   final team = channelData?.objectOrNull('team')?.stringOrNull('id');
-  // Read only by the invokes, whose value is an object; any other
-  // activity may carry a value of any type, and it is never read.
+  // Read only by the invokes, whose value is an object.
   JsonObject? value() => a.objectOrNull('value');
   List<TeamsUserId> members(List<JsonObject>? accounts) => [
     for (final m in accounts ?? const <JsonObject>[])
@@ -631,6 +645,13 @@ TeamsActivityTaken? _project(
         final t? => _formed(TrajectoryId.parse(t)),
         null => null,
       },
+      // Hashed here, so the secret itself is never recorded or logged.
+      secretSha256: switch (action
+          ?.objectOrNull('data')
+          ?.raw(teamsCardSecretField)) {
+        final String secret => ApprovalCardSecret.parse(secret)?.sha256,
+        _ => null,
+      },
     );
   }
 
@@ -655,6 +676,8 @@ TeamsActivityTaken? _project(
   final name = a.stringOrNull('name');
   // wire-ok: the activity type and invoke name, read here into TeamsEvent.
   return switch ((type, name)) {
+    ('message' || 'messageUpdate', _) when a.raw('value') != null =>
+      const TeamsActivityRefused(TeamsRefusal.messageFromAButton),
     ('message', _) => message(),
     ('messageUpdate', _) => messageUpdate(),
     ('messageDelete', _) => TeamsActivityTaken(
@@ -673,7 +696,14 @@ TeamsActivityTaken? _project(
         channelEventType: channelEventType,
       ),
     ),
-    ('invoke', 'adaptiveCard/action') => _cardActionTaken(spec, cardAction()),
+    ('invoke', 'adaptiveCard/action') => switch (cardAction()) {
+      TeamsCardAction(
+        verb: CardActionVerb.approve || CardActionVerb.notYet,
+        secretSha256: null,
+      ) =>
+        const TeamsActivityRefused(TeamsRefusal.verdictWithoutSecret),
+      final press => _cardActionTaken(spec, press),
+    },
     ('invoke', 'composeExtension/fetchTask') => switch ((
       TeamsMessageAction.parse(value()?.stringOrNull('commandId')),
       spec.callSettingsDialog,

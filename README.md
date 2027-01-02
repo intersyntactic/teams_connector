@@ -12,12 +12,13 @@ It is a pub workspace of three packages:
   it, makes a closed projection of it and translates that into logbook
   entries, one per event. The programs `teams-relay` and
   `fetch-teams-keys`.
-- `packages/posting`, `is_teams_posting`: draws a granted post as the
-  bodies of Teams messages and cards, for the flight director to check
-  against Teams' post shape. It never sends anything itself.
+- `packages/posting`, `is_teams_posting`: lays an agent's post out for
+  Teams: what goes in the body of each card. Our side writes the messages
+  around it. It never sends anything itself. The program
+  `teams-post-drawing`.
 - `packages/vocabulary`, `is_teams_vocabulary`: what the two agree on:
-  Teams' ids, where a post to a conversation goes, the post shape as data,
-  and the verbs a card sends.
+  Teams' ids, where a post to a conversation goes, how each kind of message
+  looks, as data, and the verbs a card sends.
 
 ## Shape
 
@@ -200,13 +201,15 @@ file the machine's key fetcher writes (`packages/relay/bin/fetch_teams_keys.dart
 delivery through the gate (`packages/relay/lib/src/teams_gate.dart`), and records the
 `TeamsEvent` projection it makes (`packages/relay/lib/src/teams_event.dart`), translated
 by `TeamsEventTranslator` (`packages/relay/lib/src/teams_event_translator.dart`) into
-one entry per event. The way out is described, never sent: Teams' post shape
-(`packages/vocabulary/lib/src/teams_post_shape.dart`) is data an agency signs
-off, `drawTeamsPost` (`packages/posting/lib/src/teams_post_drawing.dart`) draws a
-granted post's bodies, and the flight director checks each against the shape
-before anything goes. The connector holds no bot secret. Still to come: card
-edits (a press's "Closing…") as a shape of their own, and the
-links-escaped shape.
+one entry per event. The way out is described, never sent: Teams' layouts
+(`packages/vocabulary/lib/src/teams_layouts.dart`) are data an agency signs
+off, `drawTeamsPost` (`packages/posting/lib/src/teams_post_drawing.dart`) says
+what goes in the body of each card of an ordinary post, and our side writes
+the messages. Approval cards, what replaces
+one once it is answered, and refusal notices are our side's alone. The
+connector holds no bot secret. The program `teams-post-drawing`
+(`packages/posting/bin/teams_post_drawing.dart`) answers the flight director's
+drawing requests in the logbook.
 
 ## Installing the bot in a tenant
 
@@ -320,7 +323,16 @@ captured token, every field of the activity is the holder's to write,
 agent_loop, and `MessageChanged.from` drives withdrawal. So whoever holds a
 captured token can approve, correct or withdraw in anyone's name.
 
-Nick accepted this on 2026-11-24. The owners are teams_module and
+An approval card narrows this for actions. Each of its buttons carries a
+secret of its own, made by the flight director for that card, and an
+approval counts only with that card's Approve secret (Nick, 2026-12-27). So
+a captured token alone can't approve an action. It still can for someone who
+can also read the card, or who controls the proxy or the bot's registered
+endpoint while a person presses, or who can read the flight director's
+grant in the logbook, which holds both secrets as they are. The relay itself
+records only the sha256 of the one pressed.
+
+Nick accepted the rest on 2026-11-24. The owners are teams_module and
 agent_loop. It is accepted because a capture needs the box itself (the TLS
 proxy, its logs, or the loopback hop from the proxy to the relay), and
 because the token expires. The alternative, stopping a sender-only source
