@@ -19,7 +19,8 @@ LOGBOOK_READ_SOCKET=<absolute path> LOGBOOK_WRITE_SOCKET=<absolute path> \
 It answers each of the flight director's Teams drawing requests in the
 logbook and never returns while the logbook is there. It exits 78 when
 starting it again would stop it the same way (a socket not set, or the sender
-table refusing it), and 1 when it should be started again. The sender table
+table refusing it), and 1 when it should be started again. A post that takes
+over 5 seconds to draw is refused, so it can't hold up the others. The sender table
 needs, beside what it gives the flight director:
 
 ```

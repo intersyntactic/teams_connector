@@ -9,7 +9,9 @@ import 'package:is_node_vocabulary/is_node_vocabulary.dart' show EntryId;
 
 import 'teams_post_drawing.dart';
 
-/// [drawTeamsPost]'s answer to [request], the logbook's entry [id].
+/// [drawTeamsPost]'s answer to [request], the logbook's entry [id]. The loop
+/// sends this to an isolate for each post, so it stays a top-level function,
+/// which holds nothing.
 AnswerToDrawingRequest answerTo(DrawingRequest request, EntryId id) =>
     drawTeamsPost(
       trajectory: request.trajectory,

@@ -39,13 +39,19 @@ final usage =
     'address: on the Bot Connector, ending in /, such as '
     'https://smba.trafficmanager.net/au/';
 
-// exitCode, not exit(): the VM then exits after stdout has flushed.
-Future<void> main(List<String> args) async => exitCode = await run(
-  args,
-  environment: Platform.environment,
-  out: stdout,
-  err: stderr,
-);
+// exit(), not exitCode: with that alone the program would run on, drawing
+// nothing, while anything it opened is still open.
+Future<void> main(List<String> args) async {
+  final code = await run(
+    args,
+    environment: Platform.environment,
+    out: stdout,
+    err: stderr,
+  );
+  await stdout.flush();
+  await stderr.flush();
+  exit(code);
+}
 
 /// The program, with its environment and streams given.
 Future<int> run(

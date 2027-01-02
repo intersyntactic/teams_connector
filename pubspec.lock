@@ -201,8 +201,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: a75aad9ada92d1fca97a204243fbebd409263aaf
-      resolved-ref: a75aad9ada92d1fca97a204243fbebd409263aaf
+      ref: "56291014d54738d95a03356d089f9bae8be02cd3"
+      resolved-ref: "56291014d54738d95a03356d089f9bae8be02cd3"
       url: "https://github.com/intersyntactic/conversation_vocabulary"
     source: git
     version: "0.17.0"
@@ -246,8 +246,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "packages/entries"
-      ref: e175d2cebdef206c1f14802a447ae7043a66274e
-      resolved-ref: e175d2cebdef206c1f14802a447ae7043a66274e
+      ref: d93b00312e5bd019d84f4413a0604d9fd5602868
+      resolved-ref: d93b00312e5bd019d84f4413a0604d9fd5602868
       url: "https://github.com/intersyntactic/flight_director"
     source: git
     version: "0.6.0"
@@ -255,8 +255,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: "1c3453eef01d7698f0685846b8447ca32774a280"
-      resolved-ref: "1c3453eef01d7698f0685846b8447ca32774a280"
+      ref: "39e51ccc6fcaaea11e39df8d247665ad87971cf9"
+      resolved-ref: "39e51ccc6fcaaea11e39df8d247665ad87971cf9"
       url: "https://github.com/intersyntactic/flight_rules"
     source: git
     version: "0.34.0"
@@ -327,8 +327,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: "65f6035e0a80376bc73e9b73e2afe6da7ef80767"
-      resolved-ref: "65f6035e0a80376bc73e9b73e2afe6da7ef80767"
+      ref: "9ceb14d3d7f0c0dcf37e62d198be90777043d210"
+      resolved-ref: "9ceb14d3d7f0c0dcf37e62d198be90777043d210"
       url: "https://github.com/intersyntactic/post_drawing_loop"
     source: git
     version: "0.1.0"
@@ -447,8 +447,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: "."
-      ref: b7a6b73ce229a7365d24bedfc968180cd7258157
-      resolved-ref: b7a6b73ce229a7365d24bedfc968180cd7258157
+      ref: bdf5304669da0557a9739491f8c21e6bda14ff37
+      resolved-ref: bdf5304669da0557a9739491f8c21e6bda14ff37
       url: "https://github.com/intersyntactic/web_request_vocabulary"
     source: git
     version: "0.15.0"

@@ -173,6 +173,42 @@ void main() {
       expect(drawn, isA<DrawnPost>());
     });
 
+    test('as a process, ends with 1 when the logbook goes away, and says '
+        'why', () async {
+      final stop = await serve(senders);
+      await ask(asking('hello'));
+      final process = await Process.start(
+        Platform.resolvedExecutable,
+        ['run', 'bin/teams_post_drawing.dart', 'answer-requests'],
+        environment: {
+          'LOGBOOK_READ_SOCKET': '${dir.path}/r.sock',
+          'LOGBOOK_WRITE_SOCKET': '${dir.path}/w.sock',
+        },
+      );
+      addTearDown(process.kill);
+      final said = process.stderr.transform(utf8.decoder).join();
+      unawaited(process.stdout.drain<void>());
+      expect(await answers(1), [isA<DrawnPost>()]);
+      await stop();
+      expect(await process.exitCode.timeout(const Duration(seconds: 20)), 1);
+      expect(await said, contains('teams-post-drawing: '));
+    });
+
+    test('as a process, prints a whole layout before it ends', () async {
+      final result = await Process.run(Platform.resolvedExecutable, [
+        'run',
+        'bin/teams_post_drawing.dart',
+        'layout',
+        'teams_answered_card',
+        _address,
+      ]);
+      expect(result.exitCode, 0);
+      expect(
+        PostShape.fromJson(JsonValue.decode('${result.stdout}')),
+        teamsAnsweredCardLayout(_australia),
+      );
+    });
+
     test('gives 78 when the sender table lets it write no answer', () async {
       await serve('$me $request\n${extendsLines}reads: $me *\n');
       await ask(asking('hello'));

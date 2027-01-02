@@ -35,7 +35,7 @@ dependency_overrides:
   is_conversation_vocabulary:
     git:
       url: https://github.com/intersyntactic/conversation_vocabulary
-      ref: a75aad9ada92d1fca97a204243fbebd409263aaf
+      ref: 56291014d54738d95a03356d089f9bae8be02cd3
   is_driver_unit_take_loop:
     git:
       url: https://github.com/intersyntactic/driver_unit_take_loop
@@ -55,12 +55,12 @@ dependency_overrides:
   is_flight_director_entries:
     git:
       url: https://github.com/intersyntactic/flight_director
-      ref: e175d2cebdef206c1f14802a447ae7043a66274e
+      ref: d93b00312e5bd019d84f4413a0604d9fd5602868
       path: packages/entries
   is_flight_rules:
     git:
       url: https://github.com/intersyntactic/flight_rules
-      ref: 1c3453eef01d7698f0685846b8447ca32774a280
+      ref: 39e51ccc6fcaaea11e39df8d247665ad87971cf9
   is_logbook_client:
     git:
       url: https://github.com/intersyntactic/logbook
@@ -95,7 +95,7 @@ dependency_overrides:
   is_post_drawing_loop:
     git:
       url: https://github.com/intersyntactic/post_drawing_loop
-      ref: 65f6035e0a80376bc73e9b73e2afe6da7ef80767
+      ref: 9ceb14d3d7f0c0dcf37e62d198be90777043d210
   is_program_request_vocabulary:
     git:
       url: https://github.com/intersyntactic/program_request_vocabulary
@@ -127,4 +127,4 @@ dependency_overrides:
   is_web_request_vocabulary:
     git:
       url: https://github.com/intersyntactic/web_request_vocabulary
-      ref: b7a6b73ce229a7365d24bedfc968180cd7258157
+      ref: bdf5304669da0557a9739491f8c21e6bda14ff37
