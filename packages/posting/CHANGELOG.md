@@ -13,13 +13,17 @@ r5: posting says what goes in a card's body, and our side writes the message.
   `RefusedToDraw`: `UnknownShape` for a layout not Teams' or a conversation it
   won't take, `TooManyMessages` with how many the post would take, `TooLong`
   when the footer leaves no room for the text. It never throws.
+- The program `teams-post-drawing` is new: `answer-requests` answers the
+  flight director's requests in the logbook, with is_post_drawing_loop, and
+  `layout` prints a layout as JSON. It replaces the program of that name,
+  which drew one post from stdin.
 - `teamsCardBodies` is the drawing as plain data.
 - A table with a row longer than its header is drawn as written, since a card
   would lose the rest of the row.
 - A post too long is refused, never cut off: the cut-off note is gone.
 - Removed: `TeamsPostRequests`, `teamsPostActivities`, `teamsPostRequest`,
-  `teamsUpdateRequest`, `TeamsPost`, `teamsPostReadingRule` (now in
-  is_teams_vocabulary) and the `teams-post-drawing` program.
+  `teamsUpdateRequest`, `TeamsPost` and `teamsPostReadingRule` (now in
+  is_teams_vocabulary).
 - On is_conversation_vocabulary ^0.17.0 and is_teams_vocabulary ^0.3.0.
 
 ## 0.2.1

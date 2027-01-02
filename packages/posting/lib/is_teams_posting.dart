@@ -6,4 +6,5 @@
 /// nothing itself.
 library;
 
+export 'src/answer_to_drawing_request.dart';
 export 'src/teams_post_drawing.dart';

@@ -46,6 +46,14 @@ enum TeamsLayout {
   /// be checked against the one named here.
   final String wire;
 
+  /// The layout [name] names; null when none has it.
+  static TeamsLayout? named(String name) {
+    for (final layout in values) {
+      if (layout.wire == name) return layout;
+    }
+    return null;
+  }
+
   /// This layout for conversations whose `serviceUrl` lies under [address].
   PostShape under(TeamsBotConnectorAddress address) => switch (this) {
     ordinaryPost => teamsOrdinaryPostLayout(address),
