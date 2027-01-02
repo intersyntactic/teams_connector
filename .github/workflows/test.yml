@@ -5,8 +5,7 @@ name: test
 # committed lock, so a run checks the versions a release ships. Each program
 # in a package's bin/ is compiled, which catches a dependency that breaks the
 # build but not the analyzer; each package gets a publish dry run, which
-# catches a package pub.dev would refuse. Linux only, where the relay runs:
-# its tests bind a Unix socket but never read the peer's credentials.
+# catches a package pub.dev would refuse. Linux only, where the programs run.
 # Weekly as well, because a new runner image or Dart SDK can break what
 # passes here with no change in the repo.
 

@@ -346,9 +346,15 @@ List<PostMarkdownBlock> postMarkdownBlocks(String text) {
   return blocks.isEmpty ? [ProseBlock(text)] : blocks;
 }
 
-final _fenceOpening = RegExp(r'^( {0,3})(`{3,}(?=[^`]*$)|~{3,})(.*)$');
-final _heading = RegExp(r'^ {0,3}(#{1,6})(?:[ \t]+(.*))?$');
-final _quote = RegExp(r'^ {0,3}> ?(.*)$');
+// Each `.` takes every character, U+2028 and U+2029 included: where it stops at
+// one, a match that can't end there is tried again from each space or tilde
+// before it, which takes minutes on a long enough line.
+final _fenceOpening = RegExp(
+  r'^( {0,3})(`{3,}(?=[^`]*$)|~{3,})(.*)$',
+  dotAll: true,
+);
+final _heading = RegExp(r'^ {0,3}(#{1,6})(?:[ \t]+(.*))?$', dotAll: true);
+final _quote = RegExp(r'^ {0,3}> ?(.*)$', dotAll: true);
 final _delimiterCell = RegExp(r'^:?-+:?$');
 final _listItem = RegExp(r'^ {0,3}([-+*]|\d{1,9}[.)])([ \t]|$)');
 final _thematicBreak = RegExp(r'^ {0,3}([-*_])([ \t]*\1){2,}[ \t]*$');

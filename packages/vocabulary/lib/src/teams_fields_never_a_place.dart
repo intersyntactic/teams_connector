@@ -69,6 +69,8 @@ const teamsFieldsThatHoldThose = {
   'rows',
   'cells',
   'inlines',
+  'images',
+  'pages',
   // An action's, which holds `msteams`: what a press sends, and as whom.
   'data',
 };

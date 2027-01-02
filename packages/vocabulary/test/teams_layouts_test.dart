@@ -111,6 +111,8 @@ void main() {
       'rows',
       'cells',
       'inlines',
+      'images',
+      'pages',
       'channelData',
       'ChannelData',
       'replyToId',

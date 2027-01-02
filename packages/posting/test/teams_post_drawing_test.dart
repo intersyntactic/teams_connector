@@ -118,6 +118,41 @@ void main() {
       }
     });
 
+    test('of 500 KB is drawn in a few seconds, whatever one line repeats and '
+        'whichever line separator ends it', () {
+      for (final separator in ['', '\u2028', '\u2029', '\u0085', '\v', '\f']) {
+        for (final (start, repeated) in [
+          ('#', ' '),
+          ('#', '\t'),
+          ('#', ' #'),
+          ('', '#'),
+          ('', '~'),
+          ('', '`'),
+          ('', '>'),
+          ('', ' '),
+          ('>', ' '),
+          ('', '-'),
+          ('', '- '),
+          ('', '|'),
+          ('', '|-'),
+          ('', r'\'),
+          ('a|b\n', '-'),
+          ('a|b\n', '- '),
+          ('a|b\n', '|-'),
+        ]) {
+          final text =
+              '$start${repeated * (500000 ~/ repeated.length)}$separator';
+          final clock = Stopwatch()..start();
+          expect(teamsCardBodies(text, mostBytes: 27000), isNotEmpty);
+          expect(
+            clock.elapsed,
+            lessThan(const Duration(seconds: 5)),
+            reason: jsonEncode([start, repeated, separator]),
+          );
+        }
+      }
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
     test('of 500 KB of table is drawn in a few seconds', () {
       for (final columns in [2, 10, 100]) {
         final row = '|${' x |' * columns}';
